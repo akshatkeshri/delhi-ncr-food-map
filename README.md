@@ -30,7 +30,7 @@ That is the problem I am trying to solve. The most useful field in the app is no
 - Must-order dishes, notes, cuisine/tags, price level and source links
 - Filters by city, cuisine/tag, price, status and friend
 - Sort by recent, rating or distance
-- Add a place by searching, pasting a Google Maps link, tapping the map or using near-me
+- Add a place from one box: search the restaurant or paste a Google Maps link and I pin it for you
 - Draggable pins so I can place small stalls and new outlets accurately
 - Mutual friends through username search or invite links
 - Friend requests, remove and block controls
@@ -55,7 +55,7 @@ I enforced this in the database with Supabase Row Level Security instead of only
 | Map | Leaflet and OpenStreetMap | Interactive maps without a paid maps API |
 | Place search | Photon | Search-as-you-type using OpenStreetMap data |
 | Database and auth | Supabase Postgres and Auth | Relational data, authentication and Row Level Security |
-| Hosting | Cloudflare Pages | Free static hosting with a `pages.dev` subdomain |
+| Hosting | Cloudflare Workers + static assets | Free hosting, plus my Google-link resolver endpoint |
 | Code | GitHub | Version control and deployment source |
 
 I deliberately kept the MVP on free resources. That forced some useful trade-offs: no Google Places API, no paid domain, no phone OTP and no paid AI recommendations.
@@ -68,7 +68,7 @@ A restaurant is one `place`, but each person has their own `place_entry` for it.
 
 ### I do not want users typing coordinates
 
-Coordinates are stored internally, but adding a place should feel natural. I can search for it, paste a Google Maps link, tap the map or use my current location, then drag the pin to the exact spot.
+Coordinates are stored internally, but adding a place should feel natural. I use one box to search for the restaurant or paste a Google Maps link; a small Cloudflare Worker resolves Google links that do not carry coordinates in the URL itself, then drops the pin for me. After that I only fill in the essentials — visited/want-to-visit, rating, price, who sees it and must-order. Cuisine, tags and notes are optional and collapsed, and city/area are filled in automatically.
 
 Free OpenStreetMap search is not as complete as Google for every small or newly opened outlet in India, so manual pin-drop and Google-link paste are core flows, not fallbacks I added at the end.
 
@@ -115,13 +115,13 @@ I never put the Supabase service-role or secret key in the browser app.
 
 ## Deploy
 
-I am deploying the frontend on Cloudflare Pages:
+I deploy on Cloudflare with Wrangler (`wrangler.jsonc` serves the built app and routes `/api/*` to my Worker):
 
 - Build command: `npm run build`
 - Output directory: `dist`
 - Environment variables: `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`
 
-After deployment, I need to add the production `pages.dev` URL to Supabase Auth redirect URLs.
+After deployment, I add the production `workers.dev` URL to Supabase Auth redirect URLs.
 
 ## Project structure
 
