@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { isValidRating, normaliseRating, parseGoogleMapsText } from '../src/geo.ts';
+import { isGoogleMapsUrl, isValidRating, normaliseRating, parseGoogleMapsText } from '../src/geo.ts';
+import { formatError } from '../src/errors.ts';
 
 const at = parseGoogleMapsText('https://www.google.com/maps/@28.6506,77.2334,17z');
 assert.equal(at.lat, 28.6506);
@@ -32,3 +33,20 @@ assert.equal(normaliseRating('8.5'), null);
 assert.equal(normaliseRating(''), null);
 
 console.log('geo parser + rating tests passed');
+
+const kents = parseGoogleMapsText(
+  'https://www.google.com/maps/place/kents+defence+colony/data=!4m2!3m1!1s0x390ce3b51c689797:0xbd8348591e1776c7?sa=X&ved=1t:242&ictx=111',
+);
+assert.equal(kents.query, 'kents defence colony');
+assert.equal(kents.lat, undefined);
+assert.equal(isGoogleMapsUrl('https://www.google.com/maps/place/kents+defence+colony'), true);
+assert.equal(isGoogleMapsUrl('https://maps.app.goo.gl/abc123'), true);
+assert.equal(isGoogleMapsUrl('https://example.com/maps/place/x'), false);
+assert.equal(isGoogleMapsUrl('https://www.google.com/search?q=kents'), false);
+
+assert.equal(
+  formatError({ message: 'new row violates row-level security policy', details: 'Failing row contains...', code: '42501' }),
+  'new row violates row-level security policy — Failing row contains... (42501)',
+);
+assert.equal(formatError(new Error('boom')), 'boom');
+assert.equal(formatError(null, 'Could not save.'), 'Could not save.');
