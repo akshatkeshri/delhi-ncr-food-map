@@ -1,3 +1,4 @@
+import { formatError } from './errors';
 import { useRef, useState } from 'react';
 import { migrateState } from './stateMigration';
 import { sampleState } from './sampleData';
@@ -348,7 +349,7 @@ export function FriendsPanel(props: PanelSharedProps) {
         demo();
       }
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'Something went wrong.');
+      onError(formatError(err, 'Something went wrong.'));
     } finally {
       setBusy(false);
     }
@@ -429,7 +430,7 @@ export function FriendsPanel(props: PanelSharedProps) {
         );
       }
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'Search failed.');
+      onError(formatError(err, 'Search failed.'));
     } finally {
       setBusy(false);
     }
@@ -451,7 +452,7 @@ export function FriendsPanel(props: PanelSharedProps) {
           : 'Demo invite link copied. Connect Supabase to make invites real.',
       );
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'Could not create or copy the invite link.');
+      onError(formatError(err, 'Could not create or copy the invite link.'));
     } finally {
       setBusy(false);
     }
@@ -687,7 +688,7 @@ export function ProfilePanel(
       }
       onNotice('Profile saved.');
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'Could not save profile.');
+      onError(formatError(err, 'Could not save profile.'));
     } finally {
       setBusy(false);
     }
@@ -722,7 +723,7 @@ export function ProfilePanel(
       setState(migrated);
       onNotice('Backup imported into demo mode.');
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'Import failed.');
+      onError(formatError(err, 'Import failed.'));
     }
   }
 
@@ -798,7 +799,7 @@ export function ProfilePanel(
                 await signOut();
                 onNotice('Signed out.');
               } catch (err) {
-                onError(err instanceof Error ? err.message : 'Sign out failed.');
+                onError(formatError(err, 'Sign out failed.'));
               } finally {
                 setBusy(false);
               }
