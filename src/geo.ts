@@ -22,7 +22,71 @@ function validCoords(lat: number, lng: number): boolean {
 }
 
 function cleanQuery(value: string): string {
-  return decodeURIComponent(value.replace(/\+/g, ' ')).trim();
+  try {
+    return decodeURIComponent(value.replace(/\+/g, ' ')).trim();
+  } catch {
+    return value.replace(/\+/g, ' ').trim();
+  }
+}
+
+export function isGoogleMapsUrl(input: string): boolean {
+  const match = input.trim().match(/https?:\/\/[^\s]+/i);
+  if (!match) return false;
+  try {
+    const url = new URL(match[0].replace(/[),.]+$/, ''));
+    const host = url.hostname.toLowerCase();
+    return (
+      ((host === 'google.com' || host.endsWith('.google.com') || /^maps\.google\.[a-z.]+$/.test(host)) &&
+        (url.pathname.startsWith('/maps') || host.startsWith('maps.'))) ||
+      (host === 'goo.gl' && url.pathname.startsWith('/maps')) ||
+      host === 'maps.app.goo.gl' ||
+      (host === 'g.co' && url.pathname.startsWith('/kgs'))
+    );
+  } catch {
+    return false;
+  }
+}
+
+export interface ResolvedGooglePlace {
+  name?: string;
+  lat: number;
+  lng: number;
+  sourceUrl: string;
+  finalUrl?: string;
+}
+
+/** Ask the Cloudflare Worker to resolve a Google link server-side. */
+export async function resolveGoogleMapsLink(
+  input: string,
+  signal?: AbortSignal,
+): Promise<ResolvedGooglePlace | null> {
+  const match = input.trim().match(/https?:\/\/[^\s]+/i);
+  const sourceUrl = match?.[0]?.replace(/[),.]+$/, '');
+  if (!sourceUrl || !isGoogleMapsUrl(sourceUrl)) return null;
+  try {
+    const response = await fetch(`/api/resolve-place?url=${encodeURIComponent(sourceUrl)}`, {
+      signal,
+      headers: { accept: 'application/json' },
+    });
+    if (!response.ok) return null;
+    const data = (await response.json()) as Partial<ResolvedGooglePlace>;
+    if (
+      typeof data.lat !== 'number' ||
+      typeof data.lng !== 'number' ||
+      !validCoords(data.lat, data.lng)
+    ) {
+      return null;
+    }
+    return {
+      lat: data.lat,
+      lng: data.lng,
+      name: typeof data.name === 'string' ? data.name : undefined,
+      sourceUrl,
+      finalUrl: typeof data.finalUrl === 'string' ? data.finalUrl : undefined,
+    };
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -43,6 +107,8 @@ export function parseGoogleMapsText(input: string): ParsedGoogleLocation {
     /[?&](?:ll|center)=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,
     /[?&]q=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:[&]|$)/,
     /[?&]query=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:[&]|$)/,
+    /[?&](?:destination|daddr)=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:[&]|$)/,
+    /\\u0026!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/,
     /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/, // pasted coords (advanced fallback)
   ];
   for (const pattern of patterns) {
@@ -120,19 +186,40 @@ export async function photonSearch(
   bias?: { lat: number; lng: number },
   signal?: AbortSignal,
 ): Promise<GeoSuggestion[]> {
-  const params = new URLSearchParams({ q: query, limit: '6', lang: 'en' });
-  if (bias) {
-    params.set('lat', String(bias.lat));
-    params.set('lon', String(bias.lng));
-    params.set('zoom', '12');
-    params.set('location_bias_scale', '0.6');
-  }
-  const response = await fetch(`https://photon.komoot.io/api/?${params}`, { signal });
-  if (!response.ok) throw new Error(`Place search failed (${response.status})`);
-  const data = (await response.json()) as { features?: PhotonFeature[] };
-  return (data.features ?? [])
-    .map(photonToSuggestion)
-    .filter((item): item is GeoSuggestion => Boolean(item));
+  const centre = bias ?? { lat: 28.58, lng: 77.22 }; // Delhi NCR bias by default.
+  const variants = [...new Set([
+    query.trim(),
+    query.replace(/[\u2019']/g, '').trim(),
+    query.replace(/[\u2019']/g, ' ').replace(/\s+/g, ' ').trim(),
+  ].filter((value) => value.length >= 3))];
+
+  const batches = await Promise.all(
+    variants.slice(0, 2).map(async (variant) => {
+      const params = new URLSearchParams({
+        q: variant,
+        limit: '8',
+        lang: 'en',
+        lat: String(centre.lat),
+        lon: String(centre.lng),
+        zoom: '12',
+        location_bias_scale: '0.7',
+      });
+      const response = await fetch(`https://photon.komoot.io/api/?${params}`, { signal });
+      if (!response.ok) throw new Error(`Place search failed (${response.status})`);
+      const data = (await response.json()) as { features?: PhotonFeature[] };
+      return (data.features ?? [])
+        .map(photonToSuggestion)
+        .filter((item): item is GeoSuggestion => Boolean(item));
+    }),
+  );
+
+  const seen = new Set<string>();
+  return batches.flat().filter((item) => {
+    const key = `${item.label.toLowerCase()}|${item.lat.toFixed(5)}|${item.lng.toFixed(5)}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).slice(0, 6);
 }
 
 /** Submit-time reverse lookup to prefill area/city for a dropped pin. */
