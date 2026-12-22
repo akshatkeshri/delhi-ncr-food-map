@@ -1,5 +1,7 @@
 # Architecture
 
+These are the main technical decisions I made while building the first version, especially around privacy, the friend graph and free map data.
+
 ```mermaid
 flowchart LR
   User[Browser / PWA] -->|React + Leaflet| App[Food Map SPA]
@@ -25,8 +27,8 @@ flowchart LR
 - Leaflet + OSM tiles with attribution; no bulk tile caching in the service worker.
 - Add-place paths: Photon search-as-you-type (debounced, min 3 chars, location-biased, fair-use), Google Maps link/shared-text parsing (client-side only, no scraping; short links fall back gracefully), map tap/drag, near-me.
 - Chosen coordinates are stored on the place; users never type coordinates. Reverse geocoding only prefills editable area/city.
-- Trade-off: free OSM search is weaker than Google for small/new Indian outlets, so pin-drop and link-paste are first-class flows.
+- Trade-off I accepted: free OSM search is weaker than Google for small/new Indian outlets, so I made pin-drop and link-paste first-class flows.
 
 ## Scaling notes
 
-Indexes cover username, friendship pairs/status, city/state/country, lat/lng bounding boxes and entry visibility. Next steps if usage grows: viewport-based loading, marker clustering, canonical place deduplication, rate limits/moderation, dedicated tiles/geocoding.
+Indexes cover username, friendship pairs/status, city/state/country, lat/lng bounding boxes and entry visibility. If usage grows, my next steps are: viewport-based loading, marker clustering, canonical place deduplication, rate limits/moderation, dedicated tiles/geocoding.
