@@ -147,6 +147,18 @@ export function parseGoogleMapsText(input: string): ParsedGoogleLocation {
   return { sourceUrl, isShortLink };
 }
 
+export const DELHI_NCR_BOUNDS = {
+  south: 28.3,
+  west: 76.8,
+  north: 28.92,
+  east: 77.68,
+} as const;
+
+export function isInDelhiNcr(lat: number, lng: number): boolean {
+  return lat >= DELHI_NCR_BOUNDS.south && lat <= DELHI_NCR_BOUNDS.north
+    && lng >= DELHI_NCR_BOUNDS.west && lng <= DELHI_NCR_BOUNDS.east;
+}
+
 interface PhotonFeature {
   geometry?: { coordinates?: [number, number] };
   properties?: Record<string, string | undefined>;
@@ -197,12 +209,13 @@ export async function photonSearch(
     variants.slice(0, 2).map(async (variant) => {
       const params = new URLSearchParams({
         q: variant,
-        limit: '8',
+        limit: '15',
         lang: 'en',
         lat: String(centre.lat),
         lon: String(centre.lng),
         zoom: '12',
-        location_bias_scale: '0.7',
+        location_bias_scale: '0.9',
+        bbox: `${DELHI_NCR_BOUNDS.west},${DELHI_NCR_BOUNDS.south},${DELHI_NCR_BOUNDS.east},${DELHI_NCR_BOUNDS.north}`,
       });
       const response = await fetch(`https://photon.komoot.io/api/?${params}`, { signal });
       if (!response.ok) throw new Error(`Place search failed (${response.status})`);
@@ -214,7 +227,7 @@ export async function photonSearch(
   );
 
   const seen = new Set<string>();
-  return batches.flat().filter((item) => {
+  return batches.flat().filter((item) => isInDelhiNcr(item.lat, item.lng)).filter((item) => {
     const key = `${item.label.toLowerCase()}|${item.lat.toFixed(5)}|${item.lng.toFixed(5)}`;
     if (seen.has(key)) return false;
     seen.add(key);
