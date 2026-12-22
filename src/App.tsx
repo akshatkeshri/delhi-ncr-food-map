@@ -1,3 +1,4 @@
+import { formatError } from './errors';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import { sampleState } from './sampleData';
@@ -227,12 +228,12 @@ export default function App() {
           setTab('friends');
           setState(await loadLiveState(userId));
         } catch (err) {
-          setError(err instanceof Error ? err.message : 'Could not redeem that invite.');
+          setError(formatError(err, 'Could not redeem that invite.'));
         }
         window.history.replaceState({}, '', window.location.pathname);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load your food map.');
+      setError(formatError(err, 'Could not load your food map.'));
     } finally {
       setBusy(false);
     }
@@ -412,7 +413,6 @@ export default function App() {
 
   async function savePlace(values: PlaceFormValues) {
     if (!values.name.trim()) throw new Error('Give the place a name.');
-    if (!values.city.trim()) throw new Error('Add a city (Delhi, Noida, Gurgaon, or anywhere else).');
     if (values.rating != null && !isValidRating(values.rating)) {
       throw new Error('Rating must be a whole number from 1 to 10.');
     }
@@ -435,9 +435,9 @@ export default function App() {
             const place: Place = {
               id: placeId ?? `p-${Date.now()}`,
               name: values.name.trim(),
-              city: values.city.trim(),
+              city: values.city.trim() || 'Delhi',
               state: values.state.trim(),
-              country: values.country.trim(),
+              country: values.country.trim() || 'India',
               area: values.area.trim(),
               cuisine: splitList(values.cuisine),
               tags: splitList(values.tags),
@@ -499,7 +499,7 @@ export default function App() {
       setSelectedPlaceId(null);
       setNotice('Your recommendation was removed.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not delete.');
+      setError(formatError(err, 'Could not delete.'));
     } finally {
       setBusy(false);
     }
@@ -522,7 +522,7 @@ export default function App() {
       setSelectedPlaceId(null);
       setNotice('Place deleted.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not delete.');
+      setError(formatError(err, 'Could not delete.'));
     } finally {
       setBusy(false);
     }
