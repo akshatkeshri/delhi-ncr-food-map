@@ -25,7 +25,7 @@ flowchart LR
 ## Map and geocoding
 
 - Leaflet + OSM tiles with attribution; no bulk tile caching in the service worker.
-- Add-place paths: Photon search-as-you-type (debounced, min 3 chars, location-biased, fair-use), Google Maps link/shared-text parsing (client-side only, no scraping; short links fall back gracefully), map tap/drag, near-me.
+- Add-place paths: one combined search/link box. Photon search-as-you-type (debounced, min 3 chars, Delhi NCR-biased, deduped), Google Maps links resolved by my Cloudflare Worker at `/api/resolve-place` (strict Google-domain allowlist, manual redirect following, coordinate/name extraction), map tap/drag, near-me. Only must-order, rating, price, status and visibility are asked up front; cuisine/tags/notes are collapsed optional details.
 - Chosen coordinates are stored on the place; users never type coordinates. Reverse geocoding only prefills editable area/city.
 - Trade-off I accepted: free OSM search is weaker than Google for small/new Indian outlets, so I made pin-drop and link-paste first-class flows.
 
