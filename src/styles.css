@@ -283,3 +283,24 @@ label { display: block; font-size: 13px; font-weight: 750; color: #57534e; }
   .toast { bottom: 76px; }
 }
 .must-order { color: #9a3412; font-weight: 800; font-size: 14px; }
+
+/* Simplified add-place flow */
+.selected-place {
+  display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px;
+  border-radius: 16px; background: #f0fdf4; border: 1px solid #bbf7d0; color: #14532d;
+}
+.selected-place > div { display: grid; gap: 2px; }
+.selected-place span { font-size: 13px; color: #3f6212; }
+.selected-place > span { font-size: 18px; }
+.compact-take { margin: 0; }
+.segmented {
+  display: inline-flex; padding: 4px; gap: 4px; border-radius: 999px;
+  background: #ffedd5; border: 1px solid #fed7aa;
+}
+.segmented button { border: 0; box-shadow: none; background: transparent; padding: 8px 13px; }
+.segmented button.active { background: #c2410c; color: white; }
+.optional-details {
+  border: 1px solid #e7e5e4; border-radius: 16px; background: white; padding: 12px 14px;
+}
+.optional-details summary { cursor: pointer; font-weight: 800; color: #57534e; }
+.optional-details .stack { margin-top: 12px; }
