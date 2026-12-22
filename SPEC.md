@@ -39,7 +39,7 @@ Offer all three login methods:
 Rules:
 
 - Email is the account identifier and recovery channel.
-- Username is a unique public handle used for friend search, e.g. `@akshat0428`.
+- Username is a unique public handle used for friend search, e.g. `@yourusername`.
 - The same verified email should map to one account across login methods, not duplicate accounts.
 - After first login, onboarding asks for username, display name and home city. Avatar is optional.
 - No phone OTP in the MVP.
