@@ -180,7 +180,47 @@ async function resolvePlace(request: Request): Promise<Response> {
     break;
   }
 
-  const coords = extractCoords(`${finalUrl}\n${html}`);
+  let coords = extractCoords(`${finalUrl}\n${html}`);
+  let embedName: string | undefined;
+  if (!coords) {
+    // Google's place page is a JS shell with no coordinates in the HTML.
+    // Its embed endpoint, queried by place name, returns the exact pin.
+    const query =
+      extractName(html, finalUrl) ??
+      (() => {
+        try {
+          const parsed = new URL(finalUrl);
+          return parsed.searchParams.get('q') ?? parsed.searchParams.get('query') ?? undefined;
+        } catch {
+          return undefined;
+        }
+      })();
+    if (query) {
+      const embed = new URL('https://www.google.com/maps/embed');
+      embed.searchParams.set('origin', 'mfe');
+      embed.searchParams.set('pb', `!1m2!2m1!1s${query}`);
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8000);
+      try {
+        const response = await fetch(embed.toString(), {
+          signal: controller.signal,
+          headers: {
+            'user-agent':
+              'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
+            'accept-language': 'en-IN,en;q=0.9',
+          },
+        });
+        const embedHtml = (await response.text().catch(() => '')).slice(0, 500_000);
+        coords = extractCoords(embedHtml);
+        const nameMatch = embedHtml.match(/"([^"]{2,80})",\["/);
+        if (nameMatch) embedName = decodeHtml(nameMatch[1]);
+      } catch {
+        // Fall through to the 404 below.
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+  }
   if (!coords) {
     return json(
       {
@@ -191,7 +231,7 @@ async function resolvePlace(request: Request): Promise<Response> {
       404,
     );
   }
-  return json({ ...coords, name: extractName(html, finalUrl), finalUrl });
+  return json({ ...coords, name: embedName ?? extractName(html, finalUrl), finalUrl });
 }
 
 export default {
