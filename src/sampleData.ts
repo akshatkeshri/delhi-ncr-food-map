@@ -3,19 +3,19 @@ import type { CollectionState } from './types';
 const now = '2026-12-22T00:00:00.000Z';
 
 /**
- * Demo social graph for Akshat:
+ * Demo social graph:
  *  - Meera and Kabir are accepted friends, so their friends-visible recs show.
  *  - Aarav has sent an incoming request; his recs stay hidden until accepted.
- *  - Rohan has an outgoing request from Akshat; his recs stay hidden for now.
- *  - Sana is a stranger (no relationship); her rec never shows on Akshat's map.
- *  - Meera also has one private entry, which Akshat cannot see.
+ *  - Rohan has an outgoing request from you; his recs stay hidden for now.
+ *  - Sana is a stranger (no relationship); her rec never shows on your map.
+ *  - Meera also has one private entry, which you cannot see.
  */
 export const sampleState: CollectionState = {
   version: 2,
   currentUserId: 'demo-akshat',
   friendInviteCode: 'DEMO-AKSHAT-FOOD',
   users: [
-    { id: 'demo-akshat', username: 'akshat', name: 'Akshat (you)', initials: 'AK', color: '#c2410c', homeCity: 'Delhi', onboarded: true },
+    { id: 'demo-akshat', username: 'you', name: 'You', initials: 'YO', color: '#c2410c', homeCity: 'Delhi', onboarded: true },
     { id: 'demo-meera', username: 'meera.eats', name: 'Meera · sample friend', initials: 'ME', color: '#0f766e', isSample: true },
     { id: 'demo-kabir', username: 'kabirbites', name: 'Kabir · sample friend', initials: 'KA', color: '#7c3aed', isSample: true },
     { id: 'demo-aarav', username: 'aarav', name: 'Aarav · sample request', initials: 'AA', color: '#0369a1', isSample: true },
@@ -39,12 +39,12 @@ export const sampleState: CollectionState = {
     { id: 'p-sector62', name: 'Sector 62 food street (sample pin)', city: 'Noida', state: 'Uttar Pradesh', country: 'India', area: 'Sector 62', cuisine: ['Street Food'], tags: ['late-night', 'rolls'], priceLevel: 1, lat: 28.6270, lng: 77.3649, sourceUrl: '', addedBy: 'demo-kabir', createdAt: now },
     { id: 'p-galleria', name: 'Galleria Market eateries (sample pin)', city: 'Gurgaon', state: 'Haryana', country: 'India', area: 'DLF Phase 4', cuisine: ['Cafe', 'Bakery'], tags: ['brunch', 'coffee'], priceLevel: 2, lat: 28.4688, lng: 77.0936, sourceUrl: '', addedBy: 'demo-meera', createdAt: now },
     { id: 'p-sector29', name: 'Sector 29 food lane (sample pin)', city: 'Gurgaon', state: 'Haryana', country: 'India', area: 'Sector 29', cuisine: ['North Indian', 'Brewpub'], tags: ['group', 'weekend'], priceLevel: 3, lat: 28.4683, lng: 77.0627, sourceUrl: '', addedBy: 'demo-akshat', createdAt: now },
-    // Hidden until Akshat accepts Aarav's incoming friend request.
+    // Hidden until you accept Aarav's incoming friend request.
     { id: 'p-social-noida', name: 'Social', city: 'Noida', state: 'Uttar Pradesh', country: 'India', area: 'Sector 18', cuisine: ['Cafe', 'North Indian'], tags: ['group', 'drinks'], priceLevel: 3, lat: 28.5697, lng: 77.3219, sourceUrl: '', addedBy: 'demo-aarav', createdAt: now },
     { id: 'p-cyberhub', name: 'Cyber Hub food picks (sample pin)', city: 'Gurgaon', state: 'Haryana', country: 'India', area: 'DLF Cyber City', cuisine: ['Multi-cuisine'], tags: ['group', 'after-work'], priceLevel: 3, lat: 28.4950, lng: 77.0895, sourceUrl: '', addedBy: 'demo-aarav', createdAt: now },
     // Hidden while Rohan's outgoing request is pending.
     { id: 'p-rohan-hidden', name: 'Rohan’s hidden sample rec', city: 'Delhi', state: 'Delhi', country: 'India', area: 'Hauz Khas Village', cuisine: ['Cafe'], tags: ['sample-hidden'], priceLevel: 2, lat: 28.5535, lng: 77.1945, sourceUrl: '', addedBy: 'demo-rohan', createdAt: now },
-    // Stranger's rec: must never appear on Akshat's personalised map.
+    // Stranger's rec: must never appear on your personalised map.
     { id: 'p-sana-hidden', name: 'Sana’s stranger-only sample rec', city: 'Delhi', state: 'Delhi', country: 'India', area: 'Karol Bagh', cuisine: ['Chaat'], tags: ['sample-hidden'], priceLevel: 1, lat: 28.6519, lng: 77.1907, sourceUrl: '', addedBy: 'demo-sana', createdAt: now },
   ],
   entries: [
@@ -60,9 +60,9 @@ export const sampleState: CollectionState = {
     { id: 'e11', placeId: 'p-sector62', userId: 'demo-kabir', status: 'want_to_visit', rating: null, mustOrder: 'Kathi roll', notes: 'Sample pin — replace with a real rec.', visibility: 'friends', updatedAt: now },
     { id: 'e13', placeId: 'p-galleria', userId: 'demo-meera', status: 'want_to_visit', rating: null, mustOrder: 'Coffee + croissant', notes: 'Sample pin for brunch plans.', visibility: 'friends', updatedAt: now },
     { id: 'e14', placeId: 'p-sector29', userId: 'demo-akshat', status: 'want_to_visit', rating: null, mustOrder: '', notes: 'Weekend Gurgaon run?', visibility: 'friends', updatedAt: now },
-    // Meera's private take on a place Akshat can see: the entry itself stays hidden from him.
+    // Meera's private take on a place you can see: the entry itself stays hidden from you.
     { id: 'e15', placeId: 'p-karims', userId: 'demo-meera', status: 'visited', rating: 4, mustOrder: '', notes: 'Private sample note — friends should not see this.', visibility: 'private', updatedAt: now },
-    // Pending / stranger entries: hidden from Akshat's map.
+    // Pending / stranger entries: hidden from your map.
     { id: 'e8', placeId: 'p-social-noida', userId: 'demo-aarav', status: 'visited', rating: 8, mustOrder: 'Butter chicken biryani', notes: 'Sample note: appears after you accept Aarav.', visibility: 'friends', updatedAt: now },
     { id: 'e12', placeId: 'p-cyberhub', userId: 'demo-aarav', status: 'visited', rating: 8, mustOrder: '', notes: 'Sample pin — appears after you accept Aarav.', visibility: 'friends', updatedAt: now },
     { id: 'e16', placeId: 'p-rohan-hidden', userId: 'demo-rohan', status: 'want_to_visit', rating: null, mustOrder: '', notes: 'Hidden while the request is pending.', visibility: 'friends', updatedAt: now },
