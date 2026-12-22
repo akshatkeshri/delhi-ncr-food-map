@@ -307,7 +307,7 @@ export function PlaceForm(props: {
                     void resolveInput(query);
                   }
                 }}
-                placeholder="Kent’s Defence Colony — or paste a Google Maps link"
+                placeholder="Search a restaurant — or paste a Google Maps link"
                 autoComplete="off"
                 autoFocus
               />
@@ -614,7 +614,7 @@ export function AuthScreen(props: {
             <input
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder="@akshat0428"
+              placeholder="@yourusername"
               autoComplete="username"
               required
             />
