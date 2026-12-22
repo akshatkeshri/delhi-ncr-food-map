@@ -266,6 +266,15 @@ export async function updateLiveProfile(input: {
 
 // Places / entries
 
+function inferCity(values: PlaceFormValues): string {
+  const city = values.city.trim();
+  if (city && !/^(south east|north|north west|west|east|central|new) delhi$/i.test(city)) return city;
+  if (/delhi/i.test(`${city} ${values.area} ${values.state}`)) return 'Delhi';
+  if (values.lat > 28.45 && values.lat < 28.75 && values.lng > 77.3) return 'Noida';
+  if (values.lat > 28.35 && values.lat < 28.55 && values.lng < 77.15) return 'Gurgaon';
+  return city || 'Delhi';
+}
+
 export async function saveLivePlace(input: {
   placeId?: string;
   isPlaceOwner: boolean;
@@ -274,35 +283,50 @@ export async function saveLivePlace(input: {
 }): Promise<void> {
   const client = requireClient();
   const { values } = input;
-  let placeId = input.placeId;
-
-  if (!placeId || input.isPlaceOwner) {
-    const placeRow = {
-      name: values.name.trim(),
-      city: values.city.trim(),
-      state: values.state.trim(),
-      country: values.country.trim(),
-      area: values.area.trim(),
-      cuisine: splitList(values.cuisine),
-      tags: splitList(values.tags),
-      price_level: values.priceLevel,
-      lat: values.lat,
-      lng: values.lng,
-      source_url: values.sourceUrl.trim(),
-      added_by: input.userId,
-    };
-    if (placeId) {
-      const { error } = await client.from('places').update(placeRow).eq('id', placeId);
-      if (error) throw error;
-    } else {
-      const { data, error } = await client.from('places').insert(placeRow).select('id').single();
-      if (error) throw error;
-      placeId = String((data as { id: string }).id);
-    }
+  const name = values.name.trim();
+  if (!name) throw new Error('Give the place a name.');
+  if (
+    !Number.isFinite(values.lat) || !Number.isFinite(values.lng) ||
+    values.lat < -90 || values.lat > 90 || values.lng < -180 || values.lng > 180
+  ) {
+    throw new Error('That pin location looks invalid. Search again or drop the pin on the map.');
   }
 
-  const { error } = await client.from('place_entries').upsert(
-    {
+  let placeId = input.placeId;
+  let createdPlaceId: string | null = null;
+
+  try {
+    if (!placeId || input.isPlaceOwner) {
+      const placeRow = {
+        name,
+        city: inferCity(values),
+        state: values.state.trim() || (/delhi/i.test(`${values.city} ${values.area}`) ? 'Delhi' : ''),
+        country: values.country.trim() || 'India',
+        area: values.area.trim(),
+        cuisine: splitList(values.cuisine),
+        tags: splitList(values.tags),
+        price_level: values.priceLevel,
+        lat: values.lat,
+        lng: values.lng,
+        source_url: values.sourceUrl.trim(),
+        added_by: input.userId,
+      };
+      if (placeId) {
+        const { error } = await client.from('places').update(placeRow).eq('id', placeId);
+        if (error) throw error;
+      } else {
+        // Client-generated id + no RETURNING select: avoids RLS/read-back
+        // edge cases and lets us clean up if the entry insert fails.
+        placeId = crypto.randomUUID();
+        createdPlaceId = placeId;
+        const { error } = await client.from('places').insert({ id: placeId, ...placeRow });
+        if (error) throw error;
+      }
+    }
+
+    if (!placeId) throw new Error('Missing place id.');
+
+    const entryRow = {
       place_id: placeId,
       user_id: input.userId,
       status: values.status,
@@ -310,10 +334,37 @@ export async function saveLivePlace(input: {
       must_order: values.mustOrder.trim(),
       notes: values.notes.trim(),
       visibility: values.visibility,
-    },
-    { onConflict: 'place_id,user_id' },
-  );
-  if (error) throw error;
+    };
+
+    const { data: existing, error: existingError } = await client
+      .from('place_entries')
+      .select('id')
+      .eq('place_id', placeId)
+      .eq('user_id', input.userId)
+      .maybeSingle();
+    if (existingError) throw existingError;
+
+    if (existing) {
+      const { error } = await client
+        .from('place_entries')
+        .update(entryRow)
+        .eq('place_id', placeId)
+        .eq('user_id', input.userId);
+      if (error) throw error;
+    } else {
+      const { error } = await client.from('place_entries').insert(entryRow);
+      if (error) throw error;
+    }
+  } catch (error) {
+    if (createdPlaceId) {
+      // Best-effort cleanup so a failed save does not leave an orphan pin.
+      await client.from('places').delete().eq('id', createdPlaceId).then(
+        () => undefined,
+        () => undefined,
+      );
+    }
+    throw error;
+  }
 }
 
 export async function deleteLiveEntry(placeId: string, userId: string): Promise<void> {
