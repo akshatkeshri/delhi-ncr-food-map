@@ -5,6 +5,8 @@ import { sampleState } from './sampleData';
 import { migrateState } from './stateMigration';
 import { acceptedFriendIds, relationshipWith, visibleEntries, visiblePlaces } from './visibility';
 import {
+  DELHI_NCR_BOUNDS,
+  isInDelhiNcr,
   isValidRating,
   photonReverse,
   photonSearch,
@@ -288,9 +290,20 @@ export default function App() {
   // Map setup
   useEffect(() => {
     if (!mapElRef.current || mapRef.current) return;
-    const map = L.map(mapElRef.current, { zoomControl: true }).setView([28.58, 77.22], 11);
+    const ncrBounds = L.latLngBounds(
+      [DELHI_NCR_BOUNDS.south, DELHI_NCR_BOUNDS.west],
+      [DELHI_NCR_BOUNDS.north, DELHI_NCR_BOUNDS.east],
+    );
+    const map = L.map(mapElRef.current, {
+      zoomControl: true,
+      minZoom: 10,
+      maxBounds: ncrBounds,
+      maxBoundsViscosity: 1,
+    }).setView([28.58, 77.22], 11);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      minZoom: 10,
       maxZoom: 19,
+      bounds: ncrBounds,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     }).addTo(map);
     markersRef.current = L.layerGroup().addTo(map);
@@ -367,6 +380,10 @@ export default function App() {
     navigator.geolocation.getCurrentPosition(
       (position) => {
         const loc = { lat: position.coords.latitude, lng: position.coords.longitude };
+        if (!isInDelhiNcr(loc.lat, loc.lng)) {
+          setError('You are outside Delhi NCR. This map only covers Delhi, Noida, Gurgaon and nearby NCR areas.');
+          return;
+        }
         setMyLocation(loc);
         mapRef.current?.flyTo([loc.lat, loc.lng], 14, { duration: 0.8 });
         if (mapRef.current) {
