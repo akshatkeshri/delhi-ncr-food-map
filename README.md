@@ -1,91 +1,176 @@
-# Food Map — Delhi NCR first
+# Delhi NCR Food Map
 
-A personalised, food-only recommendation map. Each user sees **their own recs plus only their accepted friends' recs** — no public feed, no strangers, no algorithm. Launch cities are Delhi, Noida and Gurgaon; the data model supports any city.
+I built this because my best food recommendations were scattered across Instagram saves, Google Maps lists, screenshots and WhatsApp chats — and the recommendations I actually trust usually come from my friends, not from a public rating.
 
-Built to run at ₹0 on free tiers. Product spec: [`SPEC.md`](SPEC.md). Architecture notes: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+Delhi NCR Food Map is a personalised, food-only map. I see my own recommendations plus recommendations from friends I have added and accepted. There is no public feed, no stranger reviews and no algorithm deciding what I should eat.
 
-## Status: demo vs live
+I am starting with Delhi, Noida and Gurgaon, but I designed the data model so I can expand to other cities without rebuilding the app.
 
-- **Demo mode (works now, no accounts):** sample friends/pins in `localStorage`. Pending and stranger recs are hidden; accept Aarav in the Friends tab to watch his pins appear.
-- **Live mode (code ready, not yet deployed/tested with real accounts):** Supabase Auth + Postgres RLS + friend graph. Needs a free Supabase project, Google OAuth setup, the `username-login` Edge Function, and Cloudflare Pages deployment — steps below.
+> **Current status:** v1 is built and my Supabase database is set up. I am finishing deployment and live testing before inviting friends.
 
-## Features
+## Why I built it
 
-- Interactive Leaflet/OpenStreetMap map: pan/zoom, Delhi/Noida/Gurgaon shortcuts, near-me, tap-to-drop draggable pins.
-- Fast add-place: Photon search-as-you-type, paste a Google Maps link/shared location, tap the map, or near-me. No raw coordinates needed.
-- Places vs per-person takes: status (want/visited), integer rating 1–10, must-order, notes, visibility (friends/private), cuisine/tags, price level, source link.
-- Mutual friends only: username search, invite links, requests, remove/block. Removing/blocking hides recs immediately.
-- Filters by city, status, cuisine/tag, price and person; sort by recent/rating/distance.
-- Login: Google, email magic link, email/username + password with forgot-password; onboarding for username/display name/home city.
-- PWA: installable/add-to-home-screen; service worker caches the app shell only, never bulk map tiles.
-- Export/import JSON backup (v2 format; v1 group backups migrate automatically).
+When I am deciding where to eat, I usually want to know:
 
-## Run locally
+- Which of my friends has actually been here?
+- What did they order?
+- How would they rate it out of 10?
+- Is it worth travelling across the city for?
+- What nearby places have I saved but not visited yet?
+
+That is the problem I am trying to solve. The most useful field in the app is not just the rating — it is **must-order**.
+
+## What it does
+
+- Interactive map with Delhi, Noida and Gurgaon shortcuts
+- My recommendations plus accepted friends’ recommendations only
+- Private recommendations that only I can see
+- Want-to-visit and visited states
+- Integer ratings from **1 to 10**
+- Must-order dishes, notes, cuisine/tags, price level and source links
+- Filters by city, cuisine/tag, price, status and friend
+- Sort by recent, rating or distance
+- Add a place by searching, pasting a Google Maps link, tapping the map or using near-me
+- Draggable pins so I can place small stalls and new outlets accurately
+- Mutual friends through username search or invite links
+- Friend requests, remove and block controls
+- Google login, email magic link and email/username + password
+- Installable PWA for phone and desktop
+- JSON export/import backup
+
+## How the friend map works
+
+Friendship is mutual. If I am friends with Meera and Meera is friends with Kabir, but Kabir and I are not friends, I see Meera’s recommendations and not Kabir’s. Meera sees both of ours.
+
+Removing or blocking someone immediately removes their recommendations from my map.
+
+I enforced this in the database with Supabase Row Level Security instead of only hiding pins in the frontend. That matters because privacy should still hold if someone queries the API directly.
+
+## Tech stack
+
+| Layer | What I used | Why |
+|---|---|---|
+| Frontend | React, TypeScript and Vite | Fast development and a clean component structure |
+| App format | PWA | Works in the browser and can be added to a phone home screen |
+| Map | Leaflet and OpenStreetMap | Interactive maps without a paid maps API |
+| Place search | Photon | Search-as-you-type using OpenStreetMap data |
+| Database and auth | Supabase Postgres and Auth | Relational data, authentication and Row Level Security |
+| Hosting | Cloudflare Pages | Free static hosting with a `pages.dev` subdomain |
+| Code | GitHub | Version control and deployment source |
+
+I deliberately kept the MVP on free resources. That forced some useful trade-offs: no Google Places API, no paid domain, no phone OTP and no paid AI recommendations.
+
+## Design decisions
+
+### Places and recommendations are separate
+
+A restaurant is one `place`, but each person has their own `place_entry` for it. That lets my friends and I rate the same place differently, recommend different dishes and keep our own notes without overwriting each other.
+
+### I do not want users typing coordinates
+
+Coordinates are stored internally, but adding a place should feel natural. I can search for it, paste a Google Maps link, tap the map or use my current location, then drag the pin to the exact spot.
+
+Free OpenStreetMap search is not as complete as Google for every small or newly opened outlet in India, so manual pin-drop and Google-link paste are core flows, not fallbacks I added at the end.
+
+### No public discovery in v1
+
+I am not trying to build another Zomato. The value is trust: recommendations from people whose taste I know. Comments, likes, creators, ads, delivery and reservations would distract from that, so I left them out.
+
+## Run it locally
 
 ```bash
 npm install
-npm run dev        # demo mode, http://localhost:5173
-npm test           # parser, rating, visibility, migration tests
-npm run build      # typecheck + production build
-npm run preview    # preview production build
+npm run dev
 ```
 
-## Free stack
+Without Supabase environment variables, the app runs in demo mode with clearly labelled sample friends and places stored in `localStorage`.
 
-| Layer | Choice | Why |
-|---|---|---|
-| Frontend | React + TypeScript + Vite PWA | Fast, installable, Capacitor-ready later |
-| Hosting | Cloudflare Pages Free | Free `pages.dev` subdomain, generous static hosting |
-| DB/Auth | Supabase Free | Postgres, Auth, Row Level Security |
-| Map | Leaflet + OpenStreetMap | No maps API key or billing |
-| Place search | Photon (OSM) + Google-link parsing | Search-as-you-type within fair use; manual pin always works |
+```bash
+npm test
+npm run build
+npm run preview
+```
 
-Free-tier caveats: Supabase Free projects can pause after inactivity and have no automatic backups (use Export). OSM tiles/Photon are fair-use community services with no SLA; heavy traffic would need a dedicated provider or self-hosting. Nominatim public server is not used for autocomplete.
+## Connect Supabase
 
-## Go live (free accounts Akshat must create/authorise)
+1. Create a free Supabase project.
+2. Run [`supabase/schema.sql`](supabase/schema.sql) in the SQL Editor.
+3. Configure the site and redirect URLs under **Authentication → URL Configuration**.
+4. Enable the Email provider.
+5. Configure Google OAuth if I want Google login enabled.
+6. Deploy the username-login Edge Function:
 
-1. **Supabase:** create a free project → SQL Editor → run [`supabase/schema.sql`](supabase/schema.sql) once on a fresh project.
-2. **Auth URLs:** Authentication → URL Configuration → set Site URL and redirect URLs for `http://localhost:5173` and your future `https://<project>.pages.dev`.
-3. **Google login:** Authentication → Providers → Google → enable, following Supabase's Google OAuth guide (create Google Cloud OAuth client; paste client ID/secret into Supabase; add Supabase's callback URL in Google Cloud).
-4. **Email:** magic link + password work with Supabase's built-in email for low volume; check Authentication → Providers → Email is enabled. Custom SMTP can come later.
-5. **Username login:** deploy the Edge Function so emails are never exposed to browsers:
-   ```bash
-   supabase functions deploy username-login --no-verify-jwt
-   ```
-   Without it, email + password still works; username + password shows a clear fallback message.
-6. **Env vars:** copy `.env.example` to `.env` with the public Supabase URL + anon/publishable key. Never put the service-role key in the browser app.
-7. **Cloudflare Pages:** connect the GitHub repo (when created), build command `npm run build`, output `dist`, add the two `VITE_SUPABASE_*` env vars, deploy, then add the `pages.dev` URL to Supabase redirect URLs.
+```bash
+supabase functions deploy username-login --no-verify-jwt
+```
 
-## Testing checklist (live, once accounts exist)
+7. Copy `.env.example` to `.env` and add my public Supabase URL and publishable/anon key.
 
-- Sign up via Google, magic link, and email/password; confirm one account per email and onboarding appears once.
-- Username + password login and forgot-password (email and username).
-- Two users: search, request, accept; verify each sees the other's friends-visible recs and not private ones.
-- Third user (non-friend): verify their recs/places/counts are invisible, including by direct API query.
-- Remove/block a friend: recs disappear immediately.
-- Invite link: signed-out open → sign in → request appears → accept → recs appear.
-- Add place via search, Google link paste, map tap and near-me on phone + desktop; install PWA.
+```env
+VITE_SUPABASE_URL=
+VITE_SUPABASE_ANON_KEY=
+```
+
+I never put the Supabase service-role or secret key in the browser app.
+
+## Deploy
+
+I am deploying the frontend on Cloudflare Pages:
+
+- Build command: `npm run build`
+- Output directory: `dist`
+- Environment variables: `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`
+
+After deployment, I need to add the production `pages.dev` URL to Supabase Auth redirect URLs.
 
 ## Project structure
 
 ```text
 src/
-  App.tsx            Map shell, tabs, filters, draft pin, auth gate
-  panels.tsx         Places list, place detail, Friends, Profile
-  forms.tsx          Add-place, auth, onboarding, install help
-  geo.ts             Google-link parser, Photon search/reverse, rating rules
-  visibility.ts      Personalised-map rules (mirrored by RLS)
-  stateMigration.ts  v1 group backup -> v2 friend graph
-  sampleData.ts      Labelled demo friends/pins
-  supabaseService.ts Auth, live load/save, friend RPC calls
-  types.ts           Shared data model
+  App.tsx              Map shell, tabs, filters and auth state
+  panels.tsx           Place list, place detail, Friends and Profile
+  forms.tsx            Add-place, auth, onboarding and install help
+  geo.ts               Google-link parsing, Photon search and rating rules
+  visibility.ts        Personalised-map visibility rules
+  stateMigration.ts    Older backup migration
+  sampleData.ts        Labelled demo friends and places
+  supabaseService.ts   Auth, live data and friend actions
+  types.ts             Shared data model
+
 supabase/
-  schema.sql                       Tables, indexes, RLS, RPCs
-  functions/username-login/        Server-side username login/reset
-tests/                             Node tests for pure logic
-docs/ARCHITECTURE.md               Design and privacy notes
+  schema.sql                       Tables, indexes, RLS policies and RPCs
+  functions/username-login/        Server-side username login and reset
+
+docs/
+  ARCHITECTURE.md      Architecture and privacy notes
+
+tests/                 Tests for parsing, ratings, visibility and migration
 ```
+
+More detail:
+
+- [Product spec](SPEC.md)
+- [Architecture notes](docs/ARCHITECTURE.md)
+
+## What I still need to finish
+
+- Deploy the production build
+- Finish Google OAuth configuration
+- Test all three login methods with real accounts
+- Test friend visibility with at least three users
+- Invite my first group of friends
+- Add real places and see where the add-place flow feels slow
 
 ## Roadmap
 
-Photos, lists/collections, activity feed, taste-match, more cities, Capacitor Android/iOS wrapper. App name is a working title for now.
+After the first version works for my friends, I want to explore:
+
+- Photos
+- Lists and collections
+- More cities
+- Better place deduplication
+- Taste-match between friends
+- Activity from friends
+- Android/iOS wrapper with Capacitor
+
+The name is still a working title. For now, I care more about whether the map helps us decide where to eat.
