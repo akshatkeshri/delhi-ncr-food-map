@@ -1,25 +1,24 @@
-# Food Map — MVP Spec
+# Delhi NCR Food Map — Product Spec
 
-Status: defaults locked by Akshat on 2026-12-22; building authorised by Akshat on 2026-12-22.
+Status: v1 built; deployment and live testing in progress.
 
-## 1. Product in one line
+## 1. What I am building
 
-A personalised, food-only map where each user sees their own recommendations plus only the recommendations of friends they have added and accepted.
+A personalised, food-only map where I see my own recommendations plus only the recommendations of friends I have added and accepted.
 
-Launch geography: Delhi, Noida and Gurgaon. The data model must support other cities and more users without a rebuild.
+I am launching in Delhi, Noida and Gurgaon. I designed the data model to support other cities and more users without a rebuild.
 
-## 2. Constraints
+## 2. Constraints I set for myself
 
-- All MVP resources must be free: hosting, database, auth, maps and domain/subdomain.
+- I want the MVP to run entirely on free resources: hosting, database, auth, maps and domain/subdomain.
 - Browser-first on PC and mobile; installable PWA/add-to-home-screen.
 - Extendable to Android/iOS later, preferably by wrapping the same web app with Capacitor.
 - No Google Maps/Places API, paid AI API, paid domain or phone-OTP SMS in the MVP.
-- Optimise Muse credits: lock this spec, then build in phases with one test/fix pass per phase.
-- Portfolio quality: this is a passion project and a genuine tech project for Akshat's CV/GitHub. Keep code structure explainable, README/architecture documentation strong, tests for pure logic, CI workflow, honest demo-vs-live status, and no fake users/metrics.
+- I want the code structure to stay understandable and the documentation honest about what is finished, what is still being tested and what I have not built yet.
 
-## 3. Recommended free stack
+## 3. Stack I chose
 
-- Frontend: React + TypeScript PWA (reuse existing MVP code where sensible).
+- Frontend: React + TypeScript PWA.
 - Hosting: Cloudflare Pages Free, free `pages.dev` subdomain.
 - Backend: Supabase Free — Postgres, Auth, Row Level Security, optional Storage later.
 - Map: Leaflet + OpenStreetMap tiles with visible attribution and modest use.
@@ -56,7 +55,7 @@ Rules:
 - Friend search must not expose email addresses or phone numbers.
 - Invite links identify the inviter and create a friend request after sign-in; they do not join a shared group.
 
-Example: Akshat is friends with Meera; Meera is friends with Kabir; Akshat is not friends with Kabir. Akshat sees Meera's recs, not Kabir's. Meera sees both Akshat's and Kabir's.
+Example: I am friends with Meera; Meera is friends with Kabir; Kabir and I are not friends. I see Meera's recommendations, not Kabir's. Meera sees both of ours.
 
 ## 6. Personalised map and privacy
 
@@ -136,9 +135,9 @@ Indexes: username, friendship user/status pairs, place city/state/country, lat/l
 
 Scale path: viewport/bounding-box loading, marker clustering, pagination for lists, canonical-place deduplication, rate limits and moderation/reporting before public growth.
 
-## 10. Build phases after Akshat says go
+## 10. Build order
 
-1. Accounts setup: GitHub repo, Supabase project, Cloudflare Pages project, Google OAuth configuration. Akshat personally creates/authorises accounts; Muse provides exact steps.
+1. Accounts setup: GitHub repo, Supabase project, Cloudflare Pages project and Google OAuth configuration.
 2. Phase A: auth (all three methods), onboarding/profile, friends/requests/invites, RLS tests.
 3. Phase B: places/entries, personalised map/list, filters, add/edit/delete, export/import.
 4. Phase C: PWA polish, deploy to Cloudflare Pages, private beta with 5–10 friends and ~20 real Delhi NCR places.
@@ -146,7 +145,7 @@ Scale path: viewport/bounding-box loading, marker clustering, pagination for lis
 
 ## 11. MVP success test
 
-The MVP works if Akshat and a few friends can, without help:
+The MVP works if my friends and I can, without help:
 
 - sign up using any of the three login methods;
 - add each other as friends;
@@ -155,12 +154,12 @@ The MVP works if Akshat and a few friends can, without help:
 - use it on phone and PC;
 - answer “where should we eat near here?” faster than scrolling WhatsApp/Instagram saves.
 
-## 12. Decisions deferred by Akshat
+## 12. Decisions I deferred
 
-- Final app name: later; use a working name until then.
+- Final app name: later; I am using a working name for now.
 - Photos: later, not MVP.
-- Beta friends: Akshat will invite them himself from the invite link after v1 is done; no need to choose the beta group now.
+- Beta friends: I will invite them from the app link after v1 is deployed and tested.
 
-## 13. Open decision before building
+## 13. Open decision
 
-- Whether a place added by one friend can be edited by another friend. Recommendation: users edit only their own take; place-fact edits are owner-only in MVP.
+- Whether a place added by one friend can be edited by another friend. My current approach is that users edit only their own take, while place-fact edits stay owner-only in the MVP.
