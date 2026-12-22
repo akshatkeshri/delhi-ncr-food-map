@@ -19,7 +19,7 @@ I am launching in Delhi, Noida and Gurgaon. I designed the data model to support
 ## 3. Stack I chose
 
 - Frontend: React + TypeScript PWA.
-- Hosting: Cloudflare Pages Free, free `pages.dev` subdomain.
+- Hosting: Cloudflare Workers with static assets on the free plan, including a small `/api/resolve-place` Worker endpoint that resolves Google Maps links server-side (strict Google-domain allowlist).
 - Backend: Supabase Free — Postgres, Auth, Row Level Security, optional Storage later.
 - Map: Leaflet + OpenStreetMap tiles with visible attribution and modest use.
 - Place search/geocoding: Photon (OpenStreetMap data) for search-as-you-type suggestions within its public fair-use limits; Nominatim only on submit if needed, never autocomplete. Cache chosen coordinates in the database. Manual pin-drop/drag remains available always. Coordinates are stored internally and are not something users must type.
@@ -93,12 +93,11 @@ Per-user recommendation/entry fields:
 
 MVP behaviours:
 
-- Add a place in whichever way is easiest:
-  1. Search by place name/address/area and pick a suggestion; the map flies there and drops a draft pin.
-  2. Paste a Google Maps link or shared location text; the app extracts the place/coords when present in the link and drops a draft pin for confirmation.
-  3. Tap/click the interactive map to drop a pin.
-  4. Use “Near me” when physically at/near the place.
-  5. Type an address/area and search on submit as a fallback.
+- Add a place from one combined box: “Search restaurant or paste Google Maps link”.
+  1. Search by restaurant name/address/area and pick a suggestion; the pin drops immediately.
+  2. Paste a Google Maps link (full or short); the Worker resolver follows it on Google domains only and extracts the exact pin when Google exposes it.
+  3. Tap/click the interactive map to drop a pin, or use “Near me”.
+- After the pin, I only ask for the essentials: visited/want-to-visit, rating, price level, visibility and must-order. Cuisine, tags and notes sit in collapsed optional details. City/area/state/country/source link are auto-filled and hidden in the normal flow.
 - The draft pin is always draggable, and the user confirms the exact spot before saving. Reverse-geocoded area/city is prefilled when available and remains editable.
 - Users never need to enter raw coordinates. Coordinates are an internal storage detail; an optional advanced paste-coords field may exist but is not part of the normal flow.
 - Search quality caveat: free OpenStreetMap search will not match Google Maps for every small stall/new outlet in India, so manual pin-drop and Google-link paste are essential fallbacks, not extras.
