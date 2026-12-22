@@ -1,10 +1,13 @@
+import { formatError } from './errors';
 import { useEffect, useRef, useState } from 'react';
 import {
+  isGoogleMapsUrl,
   isValidRating,
   normaliseRating,
   parseGoogleMapsText,
   photonReverse,
   photonSearch,
+  resolveGoogleMapsLink,
   type GeoSuggestion,
 } from './geo';
 import {
@@ -74,7 +77,7 @@ export function PlaceForm(props: {
         name: place.name,
         city: place.city,
         state: place.state,
-        country: place.country,
+        country: place.country || 'India',
         area: place.area,
         cuisine: place.cuisine.join(', '),
         tags: place.tags.join(', '),
@@ -89,14 +92,15 @@ export function PlaceForm(props: {
         visibility: myEntry?.visibility ?? 'friends',
       };
     }
-    return { ...EMPTY_FORM, ...props.initial };
+    return { ...EMPTY_FORM, city: 'Delhi', ...props.initial };
   });
   const [error, setError] = useState('');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [query, setQuery] = useState('');
   const [suggestions, setSuggestions] = useState<GeoSuggestion[]>([]);
   const [searching, setSearching] = useState(false);
-  const [pasteText, setPasteText] = useState('');
-  const [pasteMessage, setPasteMessage] = useState('');
+  const [resolving, setResolving] = useState(false);
+  const [message, setMessage] = useState('');
+  const [pinPlaced, setPinPlaced] = useState(Boolean(editing || props.initial.name));
   const abortRef = useRef<AbortController | null>(null);
   const placeLocked = Boolean(editing?.entryOnly);
 
@@ -108,7 +112,7 @@ export function PlaceForm(props: {
         lat: props.initial.lat!,
         lng: props.initial.lng!,
         area: prev.area || props.initial.area || '',
-        city: prev.city || props.initial.city || '',
+        city: prev.city || props.initial.city || 'Delhi',
         state: prev.state || props.initial.state || '',
         country: prev.country || props.initial.country || 'India',
       }));
@@ -116,10 +120,10 @@ export function PlaceForm(props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.initial.lat, props.initial.lng, props.initial.city, props.initial.area]);
 
-  // Photon search-as-you-type: debounce, min 3 chars, bias to map centre.
+  // Search-as-you-type for plain text; links resolve on paste/Enter/button.
   useEffect(() => {
-    const query = searchQuery.trim();
-    if (query.length < 3) {
+    const text = query.trim();
+    if (editing || text.length < 3 || isGoogleMapsUrl(text) || /^https?:\/\//i.test(text)) {
       setSuggestions([]);
       return;
     }
@@ -130,14 +134,17 @@ export function PlaceForm(props: {
       setSearching(true);
       try {
         const results = await photonSearch(
-          query,
+          text,
           props.mapCenter ? { lat: props.mapCenter.lat, lng: props.mapCenter.lng } : undefined,
           controller.signal,
         );
         setSuggestions(results);
+        if (!results.length) {
+          setMessage('No match in OpenStreetMap yet. Paste its Google Maps link and I will pin it from there.');
+        }
       } catch (err) {
         if (!(err instanceof DOMException && err.name === 'AbortError')) {
-          setPasteMessage('Place search is unavailable right now. Paste a Google Maps link or drop a pin on the map.');
+          setMessage('Place search is unavailable right now. Paste a Google Maps link or drop a pin on the map.');
         }
       } finally {
         setSearching(false);
@@ -145,87 +152,132 @@ export function PlaceForm(props: {
     }, 350);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchQuery]);
+  }, [query, editing]);
 
   function update<K extends keyof PlaceFormValues>(key: K, value: PlaceFormValues[K]) {
     setValues((prev) => ({ ...prev, [key]: value }));
   }
 
-  function applySuggestion(suggestion: GeoSuggestion) {
-    setValues((prev) => ({
-      ...prev,
-      name: prev.name || suggestion.name,
-      area: suggestion.area || prev.area,
-      city: suggestion.city || prev.city,
-      state: suggestion.state || prev.state,
-      country: suggestion.country || prev.country,
-      lat: suggestion.lat,
-      lng: suggestion.lng,
-    }));
-    setSuggestions([]);
-    setSearchQuery(suggestion.label);
-    props.onDraftPin(suggestion.lat, suggestion.lng);
-    setPasteMessage('Pin placed from search. Drag it on the map if it needs adjusting, then save.');
+  async function fillArea(lat: number, lng: number) {
+    try {
+      const reverse = await photonReverse(lat, lng);
+      if (reverse) {
+        setValues((prev) => ({
+          ...prev,
+          area: reverse.area || prev.area,
+          city: reverse.city || prev.city || 'Delhi',
+          state: reverse.state || prev.state,
+          country: reverse.country || prev.country || 'India',
+        }));
+      }
+    } catch {
+      // Area/city are auto-filled metadata; defaults cover failures.
+    }
   }
 
-  async function applyPaste() {
-    const parsed = parseGoogleMapsText(pasteText);
-    if (parsed.lat != null && parsed.lng != null) {
-      setValues((prev) => ({
-        ...prev,
-        name: prev.name || parsed.query || '',
-        lat: parsed.lat!,
-        lng: parsed.lng!,
-        sourceUrl: parsed.sourceUrl || prev.sourceUrl,
-      }));
-      props.onDraftPin(parsed.lat, parsed.lng);
-      setPasteMessage('Pin extracted from the link. Confirm it on the map, then save.');
-      try {
-        const reverse = await photonReverse(parsed.lat, parsed.lng);
-        if (reverse) {
-          setValues((prev) => ({
-            ...prev,
-            area: prev.area || reverse.area,
-            city: prev.city || reverse.city,
-            state: prev.state || reverse.state,
-            country: prev.country || reverse.country || 'India',
-          }));
-        }
-      } catch {
-        // editable fields remain
-      }
-      return;
-    }
-    if (parsed.query) {
-      setSearchQuery(parsed.query);
-      setValues((prev) => ({
-        ...prev,
-        name: prev.name || parsed.query!,
-        sourceUrl: parsed.sourceUrl || prev.sourceUrl,
-      }));
-      setPasteMessage('That link only had a place name, so I searched it for you. Pick the right result.');
-      return;
-    }
-    setPasteMessage(
-      parsed.isShortLink
-        ? 'That is a short Google Maps link, so the location cannot be read here. Open it, copy the full link, or search/drop a pin instead.'
-        : 'Could not read a location from that. Search by name/address or drop a pin on the map.',
+  function placePin(lat: number, lng: number, patch: Partial<PlaceFormValues>, note: string) {
+    setValues((prev) => ({ ...prev, ...patch, lat, lng, country: patch.country || prev.country || 'India' }));
+    setSuggestions([]);
+    setPinPlaced(true);
+    props.onDraftPin(lat, lng);
+    setMessage(note);
+    void fillArea(lat, lng);
+  }
+
+  function applySuggestion(suggestion: GeoSuggestion) {
+    placePin(
+      suggestion.lat,
+      suggestion.lng,
+      {
+        name: suggestion.name,
+        area: suggestion.area,
+        city: suggestion.city || 'Delhi',
+        state: suggestion.state,
+        country: suggestion.country || 'India',
+      },
+      'Pin placed. Add your take and save.',
     );
+    setQuery(suggestion.label);
+  }
+
+  async function resolveInput(raw: string) {
+    const text = raw.trim();
+    if (!text) return;
+    setError('');
+    const parsed = parseGoogleMapsText(text);
+
+    if (parsed.lat != null && parsed.lng != null) {
+      placePin(
+        parsed.lat,
+        parsed.lng,
+        { name: parsed.query || values.name, sourceUrl: parsed.sourceUrl || values.sourceUrl },
+        'Pin placed from the link. Add your take and save.',
+      );
+      return;
+    }
+
+    if (isGoogleMapsUrl(text)) {
+      setResolving(true);
+      setMessage('Reading that Google Maps link…');
+      try {
+        const resolved = await resolveGoogleMapsLink(text);
+        if (resolved) {
+          placePin(
+            resolved.lat,
+            resolved.lng,
+            {
+              name: resolved.name || parsed.query || values.name,
+              sourceUrl: resolved.sourceUrl,
+            },
+            'Pin placed from the link. Add your take and save.',
+          );
+          setQuery(resolved.name || parsed.query || text);
+          return;
+        }
+      } finally {
+        setResolving(false);
+      }
+      if (parsed.query) {
+        setValues((prev) => ({
+          ...prev,
+          name: parsed.query!,
+          sourceUrl: parsed.sourceUrl || prev.sourceUrl,
+        }));
+        setQuery(parsed.query);
+        setMessage('I found the place name but not its exact pin. Pick a search result below, or tap the map to drop the pin.');
+        return;
+      }
+      setMessage('Could not read that link. Search the restaurant name or drop a pin on the map.');
+      return;
+    }
+
+    // Plain text: let the suggestion list handle it; if already loaded, pick first.
+    if (suggestions[0]) applySuggestion(suggestions[0]);
   }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setError('');
+    if (!values.name.trim()) {
+      setError('Search for the restaurant or paste its Google Maps link first.');
+      return;
+    }
     if (values.rating != null && !isValidRating(values.rating)) {
       setError('Rating must be a whole number from 1 to 10.');
       return;
     }
     try {
-      await props.onSave(values);
+      await props.onSave({
+        ...values,
+        city: values.city.trim() || 'Delhi',
+        country: values.country.trim() || 'India',
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save.');
+      setError(formatError(err, 'Could not save.'));
     }
   }
+
+  const locationLine = [values.area, values.city].filter(Boolean).join(', ');
 
   return (
     <Modal
@@ -233,155 +285,100 @@ export function PlaceForm(props: {
       onClose={props.onClose}
       wide
     >
-      {!editing && (
-        <div className="stack">
-          <label>
-            Search place, area or address
-            <input
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="e.g. Karim’s Jama Masjid, Sector 18 Noida"
-              autoComplete="off"
-            />
-          </label>
-          {searching && <p className="hint">Searching OpenStreetMap…</p>}
-          {suggestions.length > 0 && (
-            <div className="suggestion-list" role="listbox" aria-label="Place suggestions">
-              {suggestions.map((suggestion, index) => (
-                <button
-                  key={`${suggestion.lat}-${suggestion.lng}-${index}`}
-                  type="button"
-                  onClick={() => applySuggestion(suggestion)}
-                >
-                  📍 {suggestion.label}
-                </button>
-              ))}
+      <form onSubmit={submit} className="stack">
+        {!editing && (
+          <>
+            <label>
+              Search restaurant or paste Google Maps link
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                onPaste={(event) => {
+                  const pasted = event.clipboardData.getData('text');
+                  if (isGoogleMapsUrl(pasted) || /^https?:\/\//i.test(pasted.trim())) {
+                    event.preventDefault();
+                    setQuery(pasted.trim());
+                    void resolveInput(pasted);
+                  }
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    void resolveInput(query);
+                  }
+                }}
+                placeholder="Kent’s Defence Colony — or paste a Google Maps link"
+                autoComplete="off"
+                autoFocus
+              />
+            </label>
+            {(searching || resolving) && (
+              <p className="hint">{resolving ? 'Reading Google Maps link…' : 'Searching…'}</p>
+            )}
+            {suggestions.length > 0 && (
+              <div className="suggestion-list" role="listbox" aria-label="Place suggestions">
+                {suggestions.map((suggestion, index) => (
+                  <button
+                    key={`${suggestion.lat}-${suggestion.lng}-${index}`}
+                    type="button"
+                    onClick={() => applySuggestion(suggestion)}
+                  >
+                    📍 {suggestion.label}
+                  </button>
+                ))}
+              </div>
+            )}
+            {isGoogleMapsUrl(query) && !resolving && (
+              <button type="button" onClick={() => void resolveInput(query)}>
+                Pin this place
+              </button>
+            )}
+            {message && <p className="hint" role="status">{message}</p>}
+          </>
+        )}
+
+        {(pinPlaced || editing) && values.name && (
+          <div className="selected-place" role="status">
+            <span aria-hidden="true">📍</span>
+            <div>
+              <strong>{values.name}</strong>
+              {locationLine && <span>{locationLine}</span>}
+              <span>{editing ? 'Pin already on your map' : 'Pin placed — drag it on the map if needed'}</span>
             </div>
-          )}
-          <label>
-            Or paste a Google Maps link / shared location
-            <textarea
-              value={pasteText}
-              onChange={(event) => setPasteText(event.target.value)}
-              placeholder="Paste the link here — no coordinates needed"
-              rows={2}
-            />
-          </label>
-          <button type="button" onClick={() => void applyPaste()} disabled={!pasteText.trim()}>
-            Use this location
-          </button>
-          {pasteMessage && <p className="hint" role="status">{pasteMessage}</p>}
-          <p className="hint">
-            You can also close this, tap the map to drop a pin, and drag it to the exact spot.
-            Search uses OpenStreetMap, so tiny stalls may not appear — pin-drop always works.
-          </p>
-        </div>
-      )}
+          </div>
+        )}
 
-      <form onSubmit={submit}>
-        <div className="form-grid">
-          <label className="span-2">
-            Place name *
-            <input
-              required
-              disabled={placeLocked}
-              value={values.name}
-              onChange={(event) => update('name', event.target.value)}
-              placeholder="Restaurant, café, stall…"
-            />
-          </label>
-          <label>
-            City *
-            <input
-              required
-              disabled={placeLocked}
-              value={values.city}
-              onChange={(event) => update('city', event.target.value)}
-              placeholder="Delhi / Noida / Gurgaon / anywhere"
-            />
-          </label>
-          <label>
-            Area
-            <input
-              disabled={placeLocked}
-              value={values.area}
-              onChange={(event) => update('area', event.target.value)}
-              placeholder="Khan Market, Sector 29…"
-            />
-          </label>
-          <label>
-            State
-            <input disabled={placeLocked} value={values.state} onChange={(e) => update('state', e.target.value)} />
-          </label>
-          <label>
-            Country
-            <input disabled={placeLocked} value={values.country} onChange={(e) => update('country', e.target.value)} />
-          </label>
-          <label>
-            Cuisine (comma separated)
-            <input
-              disabled={placeLocked}
-              value={values.cuisine}
-              onChange={(e) => update('cuisine', e.target.value)}
-              placeholder="Mughlai, Kebab"
-            />
-          </label>
-          <label>
-            Tags
-            <input
-              disabled={placeLocked}
-              value={values.tags}
-              onChange={(e) => update('tags', e.target.value)}
-              placeholder="date-night, late-night"
-            />
-          </label>
-          <label>
-            Price level
-            <select
-              disabled={placeLocked}
-              value={values.priceLevel}
-              onChange={(e) => update('priceLevel', Number(e.target.value) as PlaceFormValues['priceLevel'])}
-            >
-              <option value={1}>₹ — cheap</option>
-              <option value={2}>₹₹ — moderate</option>
-              <option value={3}>₹₹₹ — pricey</option>
-              <option value={4}>₹₹₹₹ — splurge</option>
-            </select>
-          </label>
-          <label>
-            Source link (optional)
-            <input
-              disabled={placeLocked}
-              value={values.sourceUrl}
-              onChange={(e) => update('sourceUrl', e.target.value)}
-              placeholder="Instagram / Google Maps / Zomato link"
-              inputMode="url"
-            />
-          </label>
-        </div>
+        <label>
+          Place name
+          <input
+            required
+            disabled={placeLocked}
+            value={values.name}
+            onChange={(event) => update('name', event.target.value)}
+            placeholder="Restaurant, café, stall…"
+          />
+        </label>
 
-        <fieldset className="status-fieldset">
+        <fieldset className="status-fieldset compact-take">
           <legend>Your take</legend>
+          <div className="segmented" role="group" aria-label="Visited or want to visit">
+            <button
+              type="button"
+              className={values.status === 'want_to_visit' ? 'active' : ''}
+              onClick={() => update('status', 'want_to_visit')}
+            >
+              Want to visit
+            </button>
+            <button
+              type="button"
+              className={values.status === 'visited' ? 'active' : ''}
+              onClick={() => update('status', 'visited')}
+            >
+              Visited
+            </button>
+          </div>
           <label>
-            <input
-              type="radio"
-              name="status"
-              checked={values.status === 'want_to_visit'}
-              onChange={() => update('status', 'want_to_visit')}
-            />
-            Want to visit
-          </label>
-          <label>
-            <input
-              type="radio"
-              name="status"
-              checked={values.status === 'visited'}
-              onChange={() => update('status', 'visited')}
-            />
-            Visited
-          </label>
-          <label>
-            Rating (1–10, whole number)
+            Rating
             <select
               value={values.rating ?? ''}
               disabled={values.status !== 'visited'}
@@ -394,13 +391,26 @@ export function PlaceForm(props: {
             </select>
           </label>
           <label>
-            Visibility
+            Price
+            <select
+              disabled={placeLocked}
+              value={values.priceLevel}
+              onChange={(e) => update('priceLevel', Number(e.target.value) as PlaceFormValues['priceLevel'])}
+            >
+              <option value={1}>₹ cheap</option>
+              <option value={2}>₹₹ moderate</option>
+              <option value={3}>₹₹₹ pricey</option>
+              <option value={4}>₹₹₹₹ splurge</option>
+            </select>
+          </label>
+          <label>
+            Who sees it
             <select
               value={values.visibility}
               onChange={(e) => update('visibility', e.target.value as PlaceFormValues['visibility'])}
             >
-              <option value="friends">Friends can see</option>
-              <option value="private">Private — only me</option>
+              <option value="friends">Friends</option>
+              <option value="private">Only me</option>
             </select>
           </label>
         </fieldset>
@@ -410,25 +420,70 @@ export function PlaceForm(props: {
           <input
             value={values.mustOrder}
             onChange={(e) => update('mustOrder', e.target.value)}
-            placeholder="The dish worth going for"
+            placeholder="Mutton burger, butter chicken, cold coffee…"
           />
         </label>
-        <label>
-          Notes
-          <textarea
-            value={values.notes}
-            onChange={(e) => update('notes', e.target.value)}
-            placeholder="Queue, parking, best time, who to take…"
-            rows={3}
-          />
-        </label>
+
+        <details className="optional-details">
+          <summary>Optional details</summary>
+          <div className="stack">
+            <label>
+              Cuisine
+              <input
+                disabled={placeLocked}
+                value={values.cuisine}
+                onChange={(e) => update('cuisine', e.target.value)}
+                placeholder="Continental, Mughlai…"
+              />
+            </label>
+            <label>
+              Tags
+              <input
+                disabled={placeLocked}
+                value={values.tags}
+                onChange={(e) => update('tags', e.target.value)}
+                placeholder="date-night, late-night"
+              />
+            </label>
+            <label>
+              Notes
+              <textarea
+                value={values.notes}
+                onChange={(e) => update('notes', e.target.value)}
+                placeholder="Queue, parking, best time, who to take…"
+                rows={3}
+              />
+            </label>
+            {editing && !placeLocked && (
+              <>
+                <label>
+                  Area
+                  <input value={values.area} onChange={(e) => update('area', e.target.value)} />
+                </label>
+                <label>
+                  City
+                  <input value={values.city} onChange={(e) => update('city', e.target.value)} />
+                </label>
+                <label>
+                  Source link
+                  <input
+                    value={values.sourceUrl}
+                    onChange={(e) => update('sourceUrl', e.target.value)}
+                    inputMode="url"
+                  />
+                </label>
+              </>
+            )}
+          </div>
+        </details>
+
         {placeLocked && (
           <p className="hint">Place details belong to whoever added it. You are editing only your take.</p>
         )}
         {error && <p className="form-error" role="alert">{error}</p>}
         <div className="form-actions">
           <button type="button" onClick={props.onClose}>Cancel</button>
-          <button type="submit" className="primary" disabled={props.busy}>
+          <button type="submit" className="primary" disabled={props.busy || resolving}>
             {props.busy ? 'Saving…' : 'Save place'}
           </button>
         </div>
@@ -464,7 +519,7 @@ export function AuthScreen(props: {
     try {
       await action();
     } catch (err) {
-      props.onError(err instanceof Error ? err.message : 'Sign-in failed.');
+      props.onError(formatError(err, 'Sign-in failed.'));
     } finally {
       setBusy(false);
     }
@@ -663,7 +718,7 @@ export function OnboardingModal(props: {
             await props.refreshLive(props.currentUser.id);
             props.onNotice('Profile ready. Add your first friends and pins.');
           } catch (err) {
-            setError(err instanceof Error ? err.message : 'Could not save profile.');
+            setError(formatError(err, 'Could not save profile.'));
           } finally {
             props.setBusy(false);
           }
@@ -705,7 +760,7 @@ export function PasswordRecoveryModal(props: {
             await updatePassword(password);
             props.onDone();
           } catch (err) {
-            props.onError(err instanceof Error ? err.message : 'Could not update password.');
+            props.onError(formatError(err, 'Could not update password.'));
           } finally {
             setBusy(false);
           }
