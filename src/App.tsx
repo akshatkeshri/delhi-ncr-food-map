@@ -403,6 +403,7 @@ export default function App() {
     setSelectedPlaceId(place.id);
     setDraft(null);
     setTab('map');
+    setPanelOpen(false);
     mapRef.current?.flyTo([place.lat, place.lng], Math.max(mapRef.current.getZoom(), 14), { duration: 0.7 });
   }
 
