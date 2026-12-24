@@ -1,6 +1,6 @@
 import { formatError } from './errors';
 import { chipFoodType, foodTypeOf, FoodMark } from './foodMark';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { migrateState } from './stateMigration';
 import { sampleState } from './sampleData';
 import { relationshipWith } from './visibility';
@@ -82,6 +82,7 @@ export function PlacesPanel(props: PlacesPanelProps) {
     personFilter, setPersonFilter, personOptions, priceFilter, setPriceFilter, sortMode, setSortMode, hasLocation,
     selectedPlaceId, onSelect, onAddPlace, showList,
   } = props;
+  useEffect(() => { if (search) setSearch(''); }, [search, setSearch]);
   const myCount = places.filter((place) =>
     (entriesByPlace.get(place.id) ?? []).some((entry) => entry.userId === currentUserId),
   ).length;
@@ -121,14 +122,6 @@ export function PlacesPanel(props: PlacesPanelProps) {
       {!showList && friendCount === 0 && (
         <p className="demo-note">No friends yet — your map only shows your own recs. Add friends to see theirs.</p>
       )}
-      <div className="search-box">
-        <input
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search place, area, cuisine, must-order…"
-          aria-label="Search visible places"
-        />
-      </div>
       <div className="list-toolbar">
         <span>{places.length} {places.length === 1 ? 'place' : 'places'}</span>
         <label>
