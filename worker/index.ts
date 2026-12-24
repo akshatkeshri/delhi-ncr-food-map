@@ -157,6 +157,37 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
+async function embedLookup(rawQuery: string): Promise<{ lat: number; lng: number; name?: string } | null> {
+  let query = rawQuery;
+  if (!/delhi|noida|gurgaon|gurugram|faridabad|ghaziabad/i.test(query) && !query.startsWith('/g/')) {
+    query = `${query} Delhi NCR`;
+  }
+  const embed = new URL('https://www.google.com/maps/embed');
+  embed.searchParams.set('origin', 'mfe');
+  embed.searchParams.set('pb', `!1m2!2m1!1s${query}`);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const response = await fetch(embed.toString(), {
+      signal: controller.signal,
+      headers: {
+        'user-agent':
+          'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+        'accept-language': 'en-IN,en;q=0.9',
+      },
+    });
+    const embedHtml = (await response.text().catch(() => '')).slice(0, 500_000);
+    const coords = extractCoords(embedHtml);
+    if (!coords) return null;
+    const nameMatch = embedHtml.match(/"([^"]{2,80})",\["/);
+    return { ...coords, name: nameMatch ? decodeHtml(nameMatch[1]) : undefined };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function resolvePlace(request: Request): Promise<Response> {
   const requestUrl = new URL(request.url);
   const target = requestUrl.searchParams.get('url') ?? '';
@@ -180,6 +211,11 @@ async function resolvePlace(request: Request): Promise<Response> {
   let html = '';
   for (let hop = 0; hop < 6; hop += 1) {
     if (!isAllowedGoogleUrl(current)) {
+      const fallbackQuery = queryFromUrl(target);
+      const fallback = fallbackQuery ? await embedLookup(fallbackQuery) : null;
+      if (fallback) {
+        return json({ lat: fallback.lat, lng: fallback.lng, name: fallback.name ?? extractName('', target), finalUrl: target });
+      }
       return json({ error: 'Redirect left Google Maps; refusing to follow it.' }, 400);
     }
     const controller = new AbortController();
@@ -241,39 +277,15 @@ async function resolvePlace(request: Request): Promise<Response> {
     break;
   }
 
-  let coords = extractCoords(`${finalUrl}\n${html}`);
+  let coords = extractCoords(`${finalUrl}
+${html}`);
   let embedName: string | undefined;
   if (!coords) {
-    // Google's place page is a JS shell with no coordinates in the HTML.
-    // Its embed endpoint, queried by place name, returns the exact pin.
-    let query = queryFromUrl(finalUrl) ?? extractName(html, finalUrl);
-  if (query && !/delhi|noida|gurgaon|gurugram|faridabad|ghaziabad/i.test(query) && !query.startsWith('/g/')) {
-    query = `${query} Delhi NCR`;
-  }
-    if (query) {
-      const embed = new URL('https://www.google.com/maps/embed');
-      embed.searchParams.set('origin', 'mfe');
-      embed.searchParams.set('pb', `!1m2!2m1!1s${query}`);
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 8000);
-      try {
-        const response = await fetch(embed.toString(), {
-          signal: controller.signal,
-          headers: {
-            'user-agent':
-              'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-            'accept-language': 'en-IN,en;q=0.9',
-          },
-        });
-        const embedHtml = (await response.text().catch(() => '')).slice(0, 500_000);
-        coords = extractCoords(embedHtml);
-        const nameMatch = embedHtml.match(/"([^"]{2,80})",\["/);
-        if (nameMatch) embedName = decodeHtml(nameMatch[1]);
-      } catch {
-        // Fall through to the 404 below.
-      } finally {
-        clearTimeout(timer);
-      }
+    const query = queryFromUrl(finalUrl) ?? queryFromUrl(target) ?? extractName(html, finalUrl);
+    const fallback = query ? await embedLookup(query) : null;
+    if (fallback) {
+      coords = { lat: fallback.lat, lng: fallback.lng };
+      embedName = fallback.name;
     }
   }
   if (!coords) {
