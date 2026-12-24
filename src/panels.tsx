@@ -123,6 +123,12 @@ export function PlacesPanel(props: PlacesPanelProps) {
           </label>
         </div>
       )}
+      {showList && (
+        <div className="toggle-row list-veg-row" role="group" aria-label="Pure veg or non-veg">
+          <button type="button" aria-pressed={vegFilter === 'veg'} className={vegFilter === 'veg' ? 'active' : ''} onClick={() => setVegFilter(vegFilter === 'veg' ? 'all' : 'veg')}><FoodMark type="veg" />Pure veg</button>
+          <button type="button" aria-pressed={vegFilter === 'nonveg'} className={vegFilter === 'nonveg' ? 'active' : ''} onClick={() => setVegFilter(vegFilter === 'nonveg' ? 'all' : 'nonveg')}><FoodMark type="nonveg" />Non-veg</button>
+        </div>
+      )}
       {(() => {
         const filterControls = (
           <div className="filters">
@@ -130,10 +136,12 @@ export function PlacesPanel(props: PlacesPanelProps) {
               <button type="button" aria-pressed={statusFilter === 'visited'} className={statusFilter === 'visited' ? 'active' : ''} onClick={() => setStatusFilter(statusFilter === 'visited' ? 'all' : 'visited')}>Visited</button>
               <button type="button" aria-pressed={statusFilter === 'want_to_visit'} className={statusFilter === 'want_to_visit' ? 'active' : ''} onClick={() => setStatusFilter(statusFilter === 'want_to_visit' ? 'all' : 'want_to_visit')}>Want to visit</button>
             </div>
+            {!showList && (
             <div className="toggle-row" role="group" aria-label="Pure veg or non-veg">
               <button type="button" aria-pressed={vegFilter === 'veg'} className={vegFilter === 'veg' ? 'active' : ''} onClick={() => setVegFilter(vegFilter === 'veg' ? 'all' : 'veg')}><FoodMark type="veg" />Pure veg</button>
               <button type="button" aria-pressed={vegFilter === 'nonveg'} className={vegFilter === 'nonveg' ? 'active' : ''} onClick={() => setVegFilter(vegFilter === 'nonveg' ? 'all' : 'nonveg')}><FoodMark type="nonveg" />Non-veg</button>
             </div>
+            )}
             <label>
               Recommended by
               <select value={personFilter} onChange={(event) => setPersonFilter(event.target.value)}>
