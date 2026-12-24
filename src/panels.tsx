@@ -191,7 +191,7 @@ export function PlacesPanel(props: PlacesPanelProps) {
                 onClick={() => onSelect(place)}
               >
                 <span className="rec-main">
-                  <strong className="place-name">{place.name}{foodTypeOf([...place.cuisine, ...place.tags]) && <FoodMark type={foodTypeOf([...place.cuisine, ...place.tags])!} />}</strong>
+                  <strong className="place-name">{place.name}{foodTypeOf([...place.cuisine, ...place.tags]) === 'veg' && <FoodMark type="veg" />}</strong>
                   {takes.length > 0 ? takes.map((entry) => (
                     <span className="rec-take" key={entry.id}>
                       <span className="rec-must">{entry.mustOrder ? <>🍽️ {entry.mustOrder}</> : 'No must-order yet'}</span>
@@ -271,6 +271,9 @@ export function PlaceDetail(props: {
       </p>
       <div className="chips">
         {[...place.cuisine, ...place.tags].map((chip) => <Chip key={chip} chip={chip} />)}
+        {foodTypeOf([...place.cuisine, ...place.tags]) === 'nonveg' && (
+          <em className="food-chip"><FoodMark type="veg" label="Veg options" />Veg options</em>
+        )}
       </div>
       <div className="entry-list">
         {entries.length === 0 && <p className="muted">No visible takes yet. Add yours.</p>}
