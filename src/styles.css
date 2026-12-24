@@ -345,3 +345,30 @@ label { display: block; font-size: 13px; font-weight: 750; color: #57534e; }
 .map-search-add { display: flex; align-items: center; gap: 10px; width: 100%; padding: 13px 16px; border-radius: 999px; border: 1px solid #e7e5e4; background: white; color: #78716c; font: inherit; text-align: left; cursor: pointer; box-shadow: 0 6px 18px rgb(124 45 18 / 10%); }
 .map-search-add span:nth-child(2) { flex: 1; }
 .map-search-add strong { color: #c2410c; font-size: 18px; line-height: 1; }
+
+/* Phone-first map chrome (iPhone 16 ~393px wide): slim brand pill,
+   city column on the left, actions stacked on the right. */
+@media (max-width: 860px) {
+  .topbar { inset: 0; display: block; }
+  .brand-card {
+    position: absolute; top: max(10px, env(safe-area-inset-top)); left: 10px; width: auto;
+    gap: 8px; padding: 5px 12px 5px 5px; border-radius: 999px;
+  }
+  .brand-icon { width: 32px; height: 32px; border-radius: 999px; font-size: 16px; }
+  .brand-card h1 { font-size: 16px; }
+  .brand-card p, .mode-badge { display: none; }
+  .top-actions {
+    position: absolute; top: calc(max(10px, env(safe-area-inset-top)) + 52px); right: 10px;
+    width: auto; flex-direction: column; align-items: flex-end; flex-wrap: nowrap; gap: 6px; overflow: visible;
+  }
+  .top-actions button { padding: 7px 11px; font-size: 12px; backdrop-filter: blur(10px); }
+  .city-chips {
+    top: calc(max(10px, env(safe-area-inset-top)) + 52px); left: 10px; right: auto; transform: none;
+    flex-direction: column; align-items: flex-start; gap: 6px; overflow: visible; padding: 0;
+  }
+  .city-chips button { padding: 6px 10px; font-size: 12px; backdrop-filter: blur(10px); }
+  .leaflet-top.leaflet-left { left: auto; right: 10px; top: 196px; }
+  .leaflet-control-zoom { margin: 0 !important; border: 0 !important; box-shadow: 0 6px 18px rgb(41 37 36 / 14%); }
+  .panel { max-height: 54dvh; }
+  .panel-handle { padding: 16px 16px 8px; font-size: 14px; }
+}
