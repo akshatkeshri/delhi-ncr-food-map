@@ -9,6 +9,7 @@ import {
   photonReverse,
   photonSearch,
   resolveGoogleMapsLink,
+  searchGooglePlace,
   type GeoSuggestion,
 } from './geo';
 import {
@@ -141,7 +142,7 @@ export function PlaceForm(props: {
         );
         setSuggestions(results);
         if (!results.length) {
-          setMessage('No match in OpenStreetMap yet. Paste its Google Maps link and I will pin it from there.');
+          setMessage('Not in OpenStreetMap — tap “Search Google” below and I will pin the exact place.');
         }
       } catch (err) {
         if (!(err instanceof DOMException && err.name === 'AbortError')) {
@@ -252,8 +253,25 @@ export function PlaceForm(props: {
       return;
     }
 
-    // Plain text: let the suggestion list handle it; if already loaded, pick first.
-    if (suggestions[0]) applySuggestion(suggestions[0]);
+    // Plain text: Google best-match search (OSM misses many Indian outlets).
+    // Photon suggestions above remain tappable for area/address picks.
+    setResolving(true);
+    setMessage(`Searching Google for “${text}”…`);
+    try {
+      const found = await searchGooglePlace(text);
+      if (found) {
+        placePin(found.lat, found.lng, { name: found.name || text }, 'Pin placed from Google search. Drag it if needed, add your take and save.');
+        setQuery(found.name || text);
+        return;
+      }
+      if (suggestions[0]) {
+        applySuggestion(suggestions[0]);
+        return;
+      }
+      setMessage('Could not find that in Delhi NCR. Try adding the area (e.g. “Karim Hotel Jama Masjid”), paste its Google Maps link, or drop a pin on the map.');
+    } finally {
+      setResolving(false);
+    }
   }
 
   async function submit(event: React.FormEvent) {
@@ -319,9 +337,9 @@ export function PlaceForm(props: {
               />
             </label>
             {(searching || resolving) && (
-              <p className="hint">{resolving ? 'Reading Google Maps link…' : 'Searching…'}</p>
+              <p className="hint">{resolving ? 'Finding the exact pin…' : 'Searching…'}</p>
             )}
-            {suggestions.length > 0 && (
+            {query.trim().length >= 3 && !isGoogleMapsUrl(query) && !/^https?:\/\//i.test(query.trim()) && (
               <div className="suggestion-list" role="listbox" aria-label="Place suggestions">
                 {suggestions.map((suggestion, index) => (
                   <button
@@ -332,9 +350,12 @@ export function PlaceForm(props: {
                     📍 {suggestion.label}
                   </button>
                 ))}
+                <button type="button" onClick={() => void resolveInput(query)} disabled={resolving}>
+                  🔎 Search Google for “{query.trim()}” — exact pin
+                </button>
               </div>
             )}
-            {isGoogleMapsUrl(query) && !resolving && (
+            {(isGoogleMapsUrl(query) || query.trim().length >= 3) && !resolving && (
               <button type="button" onClick={() => void resolveInput(query)}>
                 Pin this place
               </button>
