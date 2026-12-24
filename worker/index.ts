@@ -226,8 +226,13 @@ async function resolvePlace(request: Request): Promise<Response> {
         redirect: 'manual',
         signal: controller.signal,
         headers: {
+          // Short share links (maps.app.goo.gl) serve desktop UAs a JS
+          // deep-link interstitial with no redirect; mobile UAs get a 302
+          // straight to the place URL with coordinates.
           'user-agent':
-            'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+            current.hostname === 'maps.app.goo.gl' || current.hostname === 'goo.gl'
+              ? 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
+              : 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
           'accept-language': 'en-IN,en;q=0.9',
           accept: 'text/html,application/xhtml+xml',
         },
