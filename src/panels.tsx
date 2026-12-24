@@ -49,14 +49,10 @@ interface PlacesPanelProps {
   friendCount: number;
   search: string;
   setSearch: (value: string) => void;
-  cityFilter: string;
-  setCityFilter: (value: string) => void;
-  cityOptions: string[];
   statusFilter: 'all' | PlaceStatus;
   setStatusFilter: (value: 'all' | PlaceStatus) => void;
-  cuisineFilter: string;
-  setCuisineFilter: (value: string) => void;
-  cuisineOptions: string[];
+  vegFilter: 'all' | 'veg' | 'nonveg';
+  setVegFilter: (value: 'all' | 'veg' | 'nonveg') => void;
   personFilter: string;
   setPersonFilter: (value: string) => void;
   personOptions: AppUser[];
@@ -73,8 +69,8 @@ interface PlacesPanelProps {
 export function PlacesPanel(props: PlacesPanelProps) {
   const {
     mode, places, totalVisible, entriesByPlace, userById, currentUserId, friendCount,
-    search, setSearch, cityFilter, setCityFilter, cityOptions,
-    statusFilter, setStatusFilter, cuisineFilter, setCuisineFilter, cuisineOptions,
+    search, setSearch,
+    statusFilter, setStatusFilter, vegFilter, setVegFilter,
     personFilter, setPersonFilter, personOptions, priceFilter, setPriceFilter, sortMode, setSortMode, hasLocation,
     selectedPlaceId, onSelect, showList,
   } = props;
@@ -120,79 +116,55 @@ export function PlacesPanel(props: PlacesPanelProps) {
           </label>
         </div>
       )}
-      {showList ? (
-        <details className="list-filters">
-          <summary>Filters</summary>
+      {(() => {
+        const filterControls = (
           <div className="filters">
-        <label>
-          City
-          <select value={cityFilter} onChange={(event) => setCityFilter(event.target.value)}>
-            <option value="All">All cities</option>
-            {cityOptions.map((city) => <option key={city} value={city}>{city}</option>)}
-          </select>
-        </label>
-        <label>
-          Status
-          <select
-            value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value as 'all' | PlaceStatus)}
-          >
-            <option value="all">Want + visited</option>
-            <option value="want_to_visit">Want to visit</option>
-            <option value="visited">Visited</option>
-          </select>
-        </label>
-        <label>
-          Cuisine / tag
-          <select value={cuisineFilter} onChange={(event) => setCuisineFilter(event.target.value)}>
-            <option value="all">All cuisines</option>
-            {cuisineOptions.map((cuisine) => <option key={cuisine} value={cuisine}>{cuisine}</option>)}
-          </select>
-        </label>
-        <label>
-          Recommended by
-          <select value={personFilter} onChange={(event) => setPersonFilter(event.target.value)}>
-            <option value="all">Me + friends</option>
-            {personOptions.map((user) => (
-              <option key={user.id} value={user.id}>
-                {user.id === currentUserId ? 'Me' : user.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Price
-          <select value={priceFilter} onChange={(event) => setPriceFilter(event.target.value)}>
-            <option value="all">Any price</option>
-            <option value="1">₹ cheap</option>
-            <option value="2">₹₹ moderate</option>
-            <option value="3">₹₹₹ pricey</option>
-            <option value="4">₹₹₹₹ splurge</option>
-          </select>
-        </label>
-        <label>
-          Sort
-          <select
-            value={sortMode}
-            onChange={(event) => setSortMode(event.target.value as PlacesPanelProps['sortMode'])}
-          >
-            <option value="recent">Recently added</option>
-            <option value="rating">Highest rated</option>
-            <option value="distance" disabled={!hasLocation}>Nearest (tap Near me first)</option>
-          </select>
-        </label>
+            <div className="toggle-row" role="group" aria-label="Visited or want to visit">
+              <button type="button" aria-pressed={statusFilter === 'visited'} className={statusFilter === 'visited' ? 'active' : ''} onClick={() => setStatusFilter(statusFilter === 'visited' ? 'all' : 'visited')}>Visited</button>
+              <button type="button" aria-pressed={statusFilter === 'want_to_visit'} className={statusFilter === 'want_to_visit' ? 'active' : ''} onClick={() => setStatusFilter(statusFilter === 'want_to_visit' ? 'all' : 'want_to_visit')}>Want to visit</button>
+            </div>
+            <div className="toggle-row" role="group" aria-label="Pure veg or non-veg">
+              <button type="button" aria-pressed={vegFilter === 'veg'} className={vegFilter === 'veg' ? 'active' : ''} onClick={() => setVegFilter(vegFilter === 'veg' ? 'all' : 'veg')}>Pure veg</button>
+              <button type="button" aria-pressed={vegFilter === 'nonveg'} className={vegFilter === 'nonveg' ? 'active' : ''} onClick={() => setVegFilter(vegFilter === 'nonveg' ? 'all' : 'nonveg')}>Non-veg</button>
+            </div>
+            <label>
+              Recommended by
+              <select value={personFilter} onChange={(event) => setPersonFilter(event.target.value)}>
+                <option value="all">Me + friends</option>
+                {personOptions.map((user) => (
+                  <option key={user.id} value={user.id}>{user.id === currentUserId ? 'Me' : user.name}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Price
+              <select value={priceFilter} onChange={(event) => setPriceFilter(event.target.value)}>
+                <option value="all">Any price</option>
+                <option value="1">₹ cheap</option>
+                <option value="2">₹₹ moderate</option>
+                <option value="3">₹₹₹ pricey</option>
+                <option value="4">₹₹₹₹ splurge</option>
+              </select>
+            </label>
+            {!showList && (
+              <label>
+                Sort
+                <select value={sortMode} onChange={(event) => setSortMode(event.target.value as PlacesPanelProps['sortMode'])}>
+                  <option value="recent">Recently added</option>
+                  <option value="rating">Highest rated</option>
+                  <option value="distance" disabled={!hasLocation}>Nearest (tap Near me first)</option>
+                </select>
+              </label>
+            )}
           </div>
-        </details>
-      ) : (
-        <div className="filters">
-          <label>City<select value={cityFilter} onChange={(event) => setCityFilter(event.target.value)}><option value="All">All cities</option>{cityOptions.map((city) => <option key={city} value={city}>{city}</option>)}</select></label>
-          <label>Status<select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as 'all' | PlaceStatus)}><option value="all">Want + visited</option><option value="want_to_visit">Want to visit</option><option value="visited">Visited</option></select></label>
-          <label>Cuisine / tag<select value={cuisineFilter} onChange={(event) => setCuisineFilter(event.target.value)}><option value="all">All cuisines</option>{cuisineOptions.map((cuisine) => <option key={cuisine} value={cuisine}>{cuisine}</option>)}</select></label>
-          <label>Recommended by<select value={personFilter} onChange={(event) => setPersonFilter(event.target.value)}><option value="all">Me + friends</option>{personOptions.map((user) => <option key={user.id} value={user.id}>{user.id === currentUserId ? 'Me' : user.name}</option>)}</select></label>
-          <label>Price<select value={priceFilter} onChange={(event) => setPriceFilter(event.target.value)}><option value="all">Any price</option><option value="1">₹ cheap</option><option value="2">₹₹ moderate</option><option value="3">₹₹₹ pricey</option><option value="4">₹₹₹₹ splurge</option></select></label>
-          <label>Sort<select value={sortMode} onChange={(event) => setSortMode(event.target.value as PlacesPanelProps['sortMode'])}><option value="recent">Recently added</option><option value="rating">Highest rated</option><option value="distance" disabled={!hasLocation}>Nearest (tap Near me first)</option></select></label>
-        </div>
-      )}
+        );
+        return showList ? (
+          <details className="list-filters">
+            <summary>Filters</summary>
+            {filterControls}
+          </details>
+        ) : filterControls;
+      })()}
 
       <div className={showList ? 'rec-list' : 'place-list'}>
         {places.length === 0 && (
