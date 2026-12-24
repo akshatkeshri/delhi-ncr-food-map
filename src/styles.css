@@ -337,3 +337,11 @@ label { display: block; font-size: 13px; font-weight: 750; color: #57534e; }
 .toggle-row button, .segmented button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 
 .list-veg-row { margin-bottom: 10px; }
+
+.pill-row { margin-bottom: 8px; }
+.pill-row button { padding: 7px 10px; font-size: 13px; }
+.pill-row .food-mark { width: 15px; height: 15px; }
+
+.map-search-add { display: flex; align-items: center; gap: 10px; width: 100%; padding: 13px 16px; border-radius: 999px; border: 1px solid #e7e5e4; background: white; color: #78716c; font: inherit; text-align: left; cursor: pointer; box-shadow: 0 6px 18px rgb(124 45 18 / 10%); }
+.map-search-add span:nth-child(2) { flex: 1; }
+.map-search-add strong { color: #c2410c; font-size: 18px; line-height: 1; }
