@@ -83,7 +83,7 @@ button.wide { width: 100%; }
 .panel.closed { bottom: auto; }
 .panel.closed .panel-body { display: none; }
 
-.stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 4px 0 12px; }
+.stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; margin: 4px 0 12px; }
 .stats-row div { padding: 10px 6px; text-align: center; border-radius: 16px; background: white; border: 1px solid #fed7aa; }
 .stats-row strong { display: block; font-size: 20px; color: #c2410c; }
 .stats-row span { font-size: 11px; color: #78716c; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
