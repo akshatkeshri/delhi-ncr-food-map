@@ -84,19 +84,19 @@ export function PlacesPanel(props: PlacesPanelProps) {
 
   return (
     <div>
-      <div className="stats-row">
+      {!showList && <div className="stats-row">
         <div><strong>{totalVisible}</strong><span>on your map</span></div>
         <div><strong>{myCount}</strong><span>your recs</span></div>
         <div><strong>{friendCount}</strong><span>friends</span></div>
         <div><strong>{places.length}</strong><span>shown</span></div>
-      </div>
+      </div>}
       {mode === 'demo' && (
         <p className="demo-note">
           Demo mode: sample friends and pins, saved only in this browser. Pending/stranger recs are
           hidden — accept Aarav in Friends to see his pins appear. Connect Supabase for real sharing.
         </p>
       )}
-      {friendCount === 0 && (
+      {!showList && friendCount === 0 && (
         <p className="demo-note">No friends yet — your map only shows your own recs. Add friends to see theirs.</p>
       )}
       <div className="search-box">
@@ -107,7 +107,23 @@ export function PlacesPanel(props: PlacesPanelProps) {
           aria-label="Search visible places"
         />
       </div>
-      <div className="filters">
+      {showList && (
+        <div className="list-toolbar">
+          <span>{places.length} {places.length === 1 ? 'place' : 'places'}</span>
+          <label>
+            Sort
+            <select value={sortMode} onChange={(event) => setSortMode(event.target.value as PlacesPanelProps['sortMode'])}>
+              <option value="recent">Recently added</option>
+              <option value="rating">Highest rated</option>
+              <option value="distance" disabled={!hasLocation}>Nearest</option>
+            </select>
+          </label>
+        </div>
+      )}
+      {showList ? (
+        <details className="list-filters">
+          <summary>Filters</summary>
+          <div className="filters">
         <label>
           City
           <select value={cityFilter} onChange={(event) => setCityFilter(event.target.value)}>
@@ -165,9 +181,20 @@ export function PlacesPanel(props: PlacesPanelProps) {
             <option value="distance" disabled={!hasLocation}>Nearest (tap Near me first)</option>
           </select>
         </label>
-      </div>
+          </div>
+        </details>
+      ) : (
+        <div className="filters">
+          <label>City<select value={cityFilter} onChange={(event) => setCityFilter(event.target.value)}><option value="All">All cities</option>{cityOptions.map((city) => <option key={city} value={city}>{city}</option>)}</select></label>
+          <label>Status<select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as 'all' | PlaceStatus)}><option value="all">Want + visited</option><option value="want_to_visit">Want to visit</option><option value="visited">Visited</option></select></label>
+          <label>Cuisine / tag<select value={cuisineFilter} onChange={(event) => setCuisineFilter(event.target.value)}><option value="all">All cuisines</option>{cuisineOptions.map((cuisine) => <option key={cuisine} value={cuisine}>{cuisine}</option>)}</select></label>
+          <label>Recommended by<select value={personFilter} onChange={(event) => setPersonFilter(event.target.value)}><option value="all">Me + friends</option>{personOptions.map((user) => <option key={user.id} value={user.id}>{user.id === currentUserId ? 'Me' : user.name}</option>)}</select></label>
+          <label>Price<select value={priceFilter} onChange={(event) => setPriceFilter(event.target.value)}><option value="all">Any price</option><option value="1">₹ cheap</option><option value="2">₹₹ moderate</option><option value="3">₹₹₹ pricey</option><option value="4">₹₹₹₹ splurge</option></select></label>
+          <label>Sort<select value={sortMode} onChange={(event) => setSortMode(event.target.value as PlacesPanelProps['sortMode'])}><option value="recent">Recently added</option><option value="rating">Highest rated</option><option value="distance" disabled={!hasLocation}>Nearest (tap Near me first)</option></select></label>
+        </div>
+      )}
 
-      <div className="place-list">
+      <div className={showList ? 'rec-list' : 'place-list'}>
         {places.length === 0 && (
           <div className="empty-state">
             <strong>No pins match.</strong>
@@ -183,6 +210,31 @@ export function PlacesPanel(props: PlacesPanelProps) {
             ? Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 10) / 10
             : null;
           const adder = userById.get(place.addedBy);
+          if (showList) {
+            const takes = entries.filter((entry) => entry.mustOrder || entry.rating != null);
+            return (
+              <button
+                key={place.id}
+                type="button"
+                className={`rec-row${place.id === selectedPlaceId ? ' selected' : ''}`}
+                onClick={() => onSelect(place)}
+              >
+                <span className="rec-main">
+                  <strong>{place.name}</strong>
+                  <span className="rec-area">{place.area ? `${place.area} · ` : ''}{place.city} · {priceLabel(place.priceLevel)}</span>
+                  {takes.length > 0 ? takes.map((entry) => (
+                    <span className="rec-take" key={entry.id}>
+                      {entry.mustOrder ? <>🍽️ {entry.mustOrder}</> : 'No must-order yet'}
+                      <small>@{userById.get(entry.userId)?.username ?? 'unknown'}{entry.rating != null ? ` · ${entry.rating}/10` : ''}</small>
+                    </span>
+                  )) : (
+                    <span className="rec-take">No must-order yet<small>@{adder?.username ?? 'unknown'}</small></span>
+                  )}
+                </span>
+                <span className="rec-rating">{avg != null ? <>{avg}<small>/10</small></> : '—'}</span>
+              </button>
+            );
+          }
           return (
             <button
               key={place.id}
@@ -212,11 +264,11 @@ export function PlacesPanel(props: PlacesPanelProps) {
           );
         })}
       </div>
-      <div className="legend" aria-label="Pin legend">
+      {!showList && <div className="legend" aria-label="Pin legend">
         <span><i className="dot want" /> Your want-to-visit</span>
         <span><i className="dot visited" /> Your visited</span>
         <span><i className="dot friend" /> Friend’s rec</span>
-      </div>
+      </div>}
     </div>
   );
 }
