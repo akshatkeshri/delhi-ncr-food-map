@@ -320,3 +320,8 @@ label { display: block; font-size: 13px; font-weight: 750; color: #57534e; }
 .rec-take small { color: #a8a29e; font-size: 12px; font-weight: 600; }
 .rec-rating { flex: none; align-self: flex-start; min-width: 52px; text-align: center; padding: 7px 8px; border-radius: 12px; background: #ffedd5; color: #c2410c; font-size: 18px; font-weight: 900; }
 .rec-rating small { font-size: 11px; font-weight: 700; }
+
+.toggle-row { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.toggle-row button { padding: 10px 12px; border-radius: 999px; border: 1px solid #fed7aa; background: white; font: inherit; font-weight: 700; cursor: pointer; }
+.toggle-row button.active { background: #292524; color: white; border-color: #292524; }
+.field-label { display: block; margin-bottom: 6px; font-weight: 700; }
