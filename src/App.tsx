@@ -117,7 +117,7 @@ export default function App() {
   const [search, setSearch] = useState('');
   const [cityFilter, setCityFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState<'all' | PlaceStatus>('all');
-  const [cuisineFilter, setCuisineFilter] = useState('all');
+  const [vegFilter, setVegFilter] = useState<'all' | 'veg' | 'nonveg'>('all');
   const [personFilter, setPersonFilter] = useState('all');
   const [priceFilter, setPriceFilter] = useState('all');
   const [sortMode, setSortMode] = useState<SortMode>('recent');
@@ -155,14 +155,6 @@ export default function App() {
     return map;
   }, [myVisibleEntries]);
 
-  const cityOptions = useMemo(
-    () => Array.from(new Set(myVisiblePlaces.map((place) => place.city).filter(Boolean))).sort(),
-    [myVisiblePlaces],
-  );
-  const cuisineOptions = useMemo(
-    () => Array.from(new Set(myVisiblePlaces.flatMap((place) => [...place.cuisine, ...place.tags]))).sort(),
-    [myVisiblePlaces],
-  );
   const personOptions = useMemo(
     () => state.users.filter((user) => user.id === state.currentUserId || friendIds.has(user.id)),
     [state.users, state.currentUserId, friendIds],
@@ -174,7 +166,13 @@ export default function App() {
       const entries = entriesByPlace.get(place.id) ?? [];
       if (cityFilter !== 'All' && place.city !== cityFilter) return false;
       if (statusFilter !== 'all' && !entries.some((entry) => entry.status === statusFilter)) return false;
-      if (cuisineFilter !== 'all' && ![...place.cuisine, ...place.tags].includes(cuisineFilter)) return false;
+      if (vegFilter !== 'all') {
+        const foodTags = [...place.cuisine, ...place.tags].join(' ').toLowerCase();
+        const isNonVeg = /non[-\s]?veg/.test(foodTags);
+        const isPureVeg = /pure[-\s]?veg|vegetarian|(^|[ ,])veg([ ,]|$)/.test(foodTags);
+        if (vegFilter === 'veg' && !isPureVeg) return false;
+        if (vegFilter === 'nonveg' && !isNonVeg) return false;
+      }
       if (personFilter !== 'all' && !entries.some((entry) => entry.userId === personFilter)) return false;
       if (priceFilter !== 'all' && place.priceLevel !== Number(priceFilter)) return false;
       if (!query) return true;
@@ -200,7 +198,7 @@ export default function App() {
       if (sortMode === 'distance' && myLocation) return distanceKm(myLocation, a) - distanceKm(myLocation, b);
       return b.createdAt.localeCompare(a.createdAt);
     });
-  }, [myVisiblePlaces, entriesByPlace, cityFilter, statusFilter, cuisineFilter, personFilter, priceFilter, search, userById, sortMode, myLocation]);
+  }, [myVisiblePlaces, entriesByPlace, cityFilter, statusFilter, vegFilter, personFilter, priceFilter, search, userById, sortMode, myLocation]);
 
   const selectedPlace = myVisiblePlaces.find((place) => place.id === selectedPlaceId) ?? null;
   const incomingRequests = state.friendships.filter(
@@ -645,14 +643,10 @@ export default function App() {
                 friendCount={friendIds.size}
                 search={search}
                 setSearch={setSearch}
-                cityFilter={cityFilter}
-                setCityFilter={setCityFilter}
-                cityOptions={cityOptions}
                 statusFilter={statusFilter}
                 setStatusFilter={setStatusFilter}
-                cuisineFilter={cuisineFilter}
-                setCuisineFilter={setCuisineFilter}
-                cuisineOptions={cuisineOptions}
+                vegFilter={vegFilter}
+                setVegFilter={setVegFilter}
                 personFilter={personFilter}
                 setPersonFilter={setPersonFilter}
                 personOptions={personOptions}
