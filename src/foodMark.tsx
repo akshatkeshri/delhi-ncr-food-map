@@ -12,8 +12,8 @@ export function chipFoodType(chip: string): FoodType | null {
 }
 
 /** Indian veg / non-veg mark: green dot in a square, brown triangle in a square. */
-export function FoodMark({ type }: { type: FoodType }) {
-  const label = type === 'veg' ? 'Pure veg' : 'Non-veg';
+export function FoodMark({ type, label: labelOverride }: { type: FoodType; label?: string }) {
+  const label = labelOverride ?? (type === 'veg' ? 'Pure veg' : 'Non-veg');
   return (
     <span className={`food-mark ${type}`} role="img" aria-label={label} title={label}>
       <i aria-hidden="true" />
