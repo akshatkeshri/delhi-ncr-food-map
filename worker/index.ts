@@ -9,6 +9,7 @@ const ALLOWED_HOSTS = new Set([
   'goo.gl',
   'maps.app.goo.gl',
   'g.co',
+  'consent.google.com',
 ]);
 
 function isAllowedGoogleUrl(url: URL): boolean {
@@ -18,7 +19,8 @@ function isAllowedGoogleUrl(url: URL): boolean {
     if (host === 'goo.gl') return url.pathname.startsWith('/maps');
     if (host === 'g.co') return url.pathname.startsWith('/kgs');
     if (host === 'maps.app.goo.gl') return true;
-    return url.pathname.startsWith('/maps') || host.startsWith('maps.');
+    if (host === 'consent.google.com') return true;
+    return url.pathname.startsWith('/maps') || url.pathname.startsWith('/search') || host.startsWith('maps.');
   }
   // Regional Google Maps hosts, e.g. maps.google.co.in.
   return /^maps\.google\.[a-z]{2,}(?:\.[a-z]{2,})?$/.test(host);
@@ -83,6 +85,7 @@ function extractCoords(text: string): { lat: number; lng: number } | null {
     .replace(/&amp;/g, '&');
   const patterns: RegExp[] = [
     /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/g,
+    /!2d(-?\d+(?:\.\d+)?)!3d(-?\d+(?:\.\d+)?)/g,
     /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:,\d+(?:\.\d+)?z)?/g,
     /[?&](?:ll|center|q|query|destination|daddr)=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g,
     /\[\s*(-?\d{1,2}\.\d{4,})\s*,\s*(-?\d{1,3}\.\d{4,})\s*\]/g,
@@ -90,12 +93,53 @@ function extractCoords(text: string): { lat: number; lng: number } | null {
   ];
   for (const pattern of patterns) {
     for (const match of haystack.matchAll(pattern)) {
-      const lat = Number(match[1]);
-      const lng = Number(match[2]);
+      const embedOrder = match[0].startsWith('!2d');
+      const lat = Number(embedOrder ? match[2] : match[1]);
+      const lng = Number(embedOrder ? match[1] : match[2]);
       if (validCoords(lat, lng)) return { lat, lng };
     }
   }
   return null;
+}
+
+
+function decodeBase64ish(value: string): string {
+  try {
+    const normalized = value.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, '=');
+    const binary = atob(padded);
+    return [...binary].map((ch) => (ch.charCodeAt(0) >= 32 && ch.charCodeAt(0) < 127 ? ch : ' ')).join(' ');
+  } catch {
+    return '';
+  }
+}
+
+function queryFromUrl(rawUrl: string): string | undefined {
+  try {
+    const url = new URL(rawUrl);
+    for (const key of ['q', 'query', 'destination', 'daddr', 'place_id', 'query_place_id', 'ftid', 'cid', 'ludocid']) {
+      const value = url.searchParams.get(key)?.trim();
+      if (value) return value;
+    }
+    // Google Search local-result links carry the place in pvq/lqi protobuf-ish
+    // params. Decode printable strings and look for a Knowledge Graph id or
+    // a readable place query inside.
+    for (const key of ['pvq', 'lqi']) {
+      const value = url.searchParams.get(key);
+      if (!value) continue;
+      const decoded = decodeBase64ish(value);
+      const kg = decoded.match(/\/g\/[a-z0-9_]+/i)?.[0];
+      if (kg) return kg;
+      const readable = decoded
+        .split(/\s{2,}/)
+        .map((part) => part.trim())
+        .find((part) => /^[A-Za-z][A-Za-z0-9 '&.,-]{4,80}$/.test(part));
+      if (readable) return readable;
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
 }
 
 function json(body: unknown, status = 200): Response {
@@ -142,7 +186,7 @@ async function resolvePlace(request: Request): Promise<Response> {
         signal: controller.signal,
         headers: {
           'user-agent':
-            'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
+            'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
           'accept-language': 'en-IN,en;q=0.9',
           accept: 'text/html,application/xhtml+xml',
         },
@@ -161,6 +205,18 @@ async function resolvePlace(request: Request): Promise<Response> {
         next = new URL(location, current);
       } catch {
         return json({ error: 'Google returned an invalid redirect.' }, 502);
+      }
+      const continueUrl = next.searchParams.get('continue');
+      if (next.hostname === 'consent.google.com' && continueUrl) {
+        try {
+          const continued = new URL(continueUrl);
+          if (isAllowedGoogleUrl(continued)) {
+            current = continued;
+            continue;
+          }
+        } catch {
+          // Fall through to normal redirect handling.
+        }
       }
       const fromRedirect = extractCoords(next.toString());
       if (fromRedirect) {
@@ -185,16 +241,7 @@ async function resolvePlace(request: Request): Promise<Response> {
   if (!coords) {
     // Google's place page is a JS shell with no coordinates in the HTML.
     // Its embed endpoint, queried by place name, returns the exact pin.
-    const query =
-      extractName(html, finalUrl) ??
-      (() => {
-        try {
-          const parsed = new URL(finalUrl);
-          return parsed.searchParams.get('q') ?? parsed.searchParams.get('query') ?? undefined;
-        } catch {
-          return undefined;
-        }
-      })();
+    const query = queryFromUrl(finalUrl) ?? extractName(html, finalUrl);
     if (query) {
       const embed = new URL('https://www.google.com/maps/embed');
       embed.searchParams.set('origin', 'mfe');
@@ -206,7 +253,7 @@ async function resolvePlace(request: Request): Promise<Response> {
           signal: controller.signal,
           headers: {
             'user-agent':
-              'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
+              'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
             'accept-language': 'en-IN,en;q=0.9',
           },
         });
