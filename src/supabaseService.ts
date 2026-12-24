@@ -1,3 +1,4 @@
+import { FunctionsHttpError } from '@supabase/supabase-js';
 import { supabase } from './supabaseClient';
 import type {
   AppUser,
@@ -77,6 +78,26 @@ export async function signUpWithPassword(input: {
   return data.session ? 'signed_in' : 'confirm_email';
 }
 
+async function invokeUsernameLogin(body: Record<string, unknown>) {
+  const { data, error } = await requireClient().functions.invoke('username-login', { body });
+  if (!error) return data;
+
+  if (error instanceof FunctionsHttpError) {
+    let payload: { error?: string } | null = null;
+    try {
+      payload = await error.context.clone().json();
+    } catch {
+      // Fall through to the status-based message below.
+    }
+    if (payload?.error) throw new Error(payload.error);
+    if (error.context.status === 404) {
+      throw new Error('Username login is not deployed yet. Log in with your email instead.');
+    }
+    throw new Error(`Username login failed (${error.context.status}). Try email login instead.`);
+  }
+  throw new Error('Could not reach username login. Check your connection or log in with your email.');
+}
+
 export async function signInWithPassword(identifier: string, password: string): Promise<void> {
   const client = requireClient();
   const id = identifier.trim();
@@ -86,14 +107,7 @@ export async function signInWithPassword(identifier: string, password: string): 
     return;
   }
   const username = id.replace(/^@/, '').toLowerCase();
-  const { data, error } = await client.functions.invoke('username-login', {
-    body: { action: 'login', username, password },
-  });
-  if (error) {
-    throw new Error(
-      'Username login is not available yet (the username-login Edge Function may not be deployed). Log in with your email instead.',
-    );
-  }
+  const data = await invokeUsernameLogin({ action: 'login', username, password });
   const session = (data as { session?: { access_token: string; refresh_token: string } })?.session;
   if (!session) throw new Error('Invalid username or password.');
   const { error: sessionError } = await client.auth.setSession(session);
@@ -108,14 +122,11 @@ export async function requestPasswordReset(identifier: string): Promise<void> {
     if (error) throw error;
     return;
   }
-  const { error } = await client.functions.invoke('username-login', {
-    body: { action: 'reset', username: id.replace(/^@/, '').toLowerCase(), redirectTo: redirectUrl() },
+  await invokeUsernameLogin({
+    action: 'reset',
+    username: id.replace(/^@/, '').toLowerCase(),
+    redirectTo: redirectUrl(),
   });
-  if (error) {
-    throw new Error(
-      'Username password reset is not available yet (Edge Function not deployed). Use your email address instead.',
-    );
-  }
 }
 
 export async function updatePassword(password: string): Promise<void> {
