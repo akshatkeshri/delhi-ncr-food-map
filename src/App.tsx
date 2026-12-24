@@ -522,7 +522,7 @@ export default function App() {
   }
 
   async function deletePlace(place: Place) {
-    if (!window.confirm(`Delete ${place.name} and everyone's takes on it? This cannot be undone.`)) return;
+    if (!window.confirm(`Delete ${place.name} and everyone's recs on it? This cannot be undone.`)) return;
     setBusy(true);
     try {
       if (mode === 'live') {
