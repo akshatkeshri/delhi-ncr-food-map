@@ -224,7 +224,7 @@ export function PlacesPanel(props: PlacesPanelProps) {
               )}
               <span className="muted">
                 {entries.some((entry) => entry.status === 'visited') ? 'Visited · ' : 'Want to visit · '}
-                {entries.length} {entries.length === 1 ? 'take' : 'takes'} · added by{' '}
+                {entries.length} {entries.length === 1 ? 'rec' : 'recs'} · added by{' '}
                 {place.addedBy === currentUserId ? 'you' : adder?.name ?? 'a friend'}
               </span>
               <span className="chips">
@@ -264,7 +264,7 @@ export function PlaceDetail(props: {
       <p className="eyebrow">{place.city} · {priceLabel(place.priceLevel)}</p>
       <h2 className="place-name">{place.name}{foodTypeOf([...place.cuisine, ...place.tags]) && <FoodMark type={foodTypeOf([...place.cuisine, ...place.tags])!} />}</h2>
       <p className="muted">
-        {[place.area, place.city, place.state, place.country].filter(Boolean).join(', ')}
+        {[place.area.split(',').map((part) => part.trim()).filter(Boolean).slice(-2).join(', '), place.city].filter(Boolean).join(', ')}
       </p>
       <p className="muted">
         Added by {isOwner ? 'you' : `${adder?.name ?? 'a friend'}${adder ? ` (@${adder.username})` : ''}`}
@@ -276,7 +276,7 @@ export function PlaceDetail(props: {
         )}
       </div>
       <div className="entry-list">
-        {entries.length === 0 && <p className="muted">No visible takes yet. Add yours.</p>}
+        {entries.length === 0 && <p className="muted">No recs yet. Add yours.</p>}
         {entries.map((entry) => {
           const user = userById.get(entry.userId);
           return (
@@ -298,12 +298,8 @@ export function PlaceDetail(props: {
         })}
       </div>
       <div className="detail-actions">
-        <a
-          href={`https://www.openstreetmap.org/directions?to=${place.lat}%2C${place.lng}`}
-          target="_blank"
-          rel="noreferrer"
-        >
-          Directions (OSM)
+        <a href={`https://www.google.com/maps/dir/?api=1&destination=${place.lat},${place.lng}`} target="_blank" rel="noreferrer">
+          Directions
         </a>
         <a href={`https://www.google.com/maps/search/?api=1&query=${query}`} target="_blank" rel="noreferrer">
           Open in Google Maps
@@ -312,13 +308,13 @@ export function PlaceDetail(props: {
           <a href={place.sourceUrl} target="_blank" rel="noreferrer">Source link</a>
         )}
         <button type="button" className="primary" onClick={() => onEdit(!isOwner)}>
-          {mine ? 'Edit my take' : 'Add my take'}
+          {mine ? 'Edit my rec' : 'Add my rec'}
         </button>
-        {mine && <button type="button" className="danger" onClick={onDeleteEntry}>Remove my take</button>}
+        {mine && <button type="button" className="danger" onClick={onDeleteEntry}>Remove my rec</button>}
         {isOwner && <button type="button" className="danger" onClick={onDeletePlace}>Delete place</button>}
       </div>
       {!isOwner && (
-        <p className="hint">Place details are edited by whoever added it; your take is always yours.</p>
+        <p className="hint">Place details are edited by whoever added it; your rec is always yours.</p>
       )}
     </article>
   );
