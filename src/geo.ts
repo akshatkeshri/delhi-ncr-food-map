@@ -90,6 +90,26 @@ export async function resolveGoogleMapsLink(
 }
 
 /**
+ * Best-match place search via our Worker (Google embed lookup, biased to
+ * Delhi NCR). Used when OpenStreetMap search misses a restaurant, which is
+ * common for small/new Indian outlets. One result, exact pin.
+ */
+export async function searchGooglePlace(
+  query: string,
+): Promise<{ lat: number; lng: number; name?: string } | null> {
+  try {
+    const response = await fetch(`/api/search-place?q=${encodeURIComponent(query.trim())}`);
+    if (!response.ok) return null;
+    const data = (await response.json()) as { lat?: unknown; lng?: unknown; name?: unknown };
+    if (typeof data.lat !== 'number' || typeof data.lng !== 'number') return null;
+    if (!validCoords(data.lat, data.lng) || !isInDelhiNcr(data.lat, data.lng)) return null;
+    return { lat: data.lat, lng: data.lng, name: typeof data.name === 'string' ? data.name : undefined };
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Extract a location from common Google Maps links/shared text without
  * scraping Google. Short links (maps.app.goo.gl) contain no coordinates
  * client-side, so they are flagged for a graceful fallback message.
