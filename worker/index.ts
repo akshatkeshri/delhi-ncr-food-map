@@ -304,6 +304,15 @@ ${html}`);
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+    if (url.pathname === '/api/search-place') {
+      if (request.method !== 'GET') return json({ error: 'Method not allowed.' }, 405);
+      const q = (url.searchParams.get('q') ?? '').trim().slice(0, 120);
+      if (q.length < 3) return json({ error: 'Search query too short.' }, 400);
+      const found = await embedLookup(q);
+      const inNcr = found && found.lat >= 28.3 && found.lat <= 28.92 && found.lng >= 76.8 && found.lng <= 77.68;
+      if (!found || !inNcr) return json({ error: 'No Delhi NCR match found for that search.' }, 404);
+      return json({ lat: found.lat, lng: found.lng, name: found.name });
+    }
     if (url.pathname === '/api/resolve-place') {
       if (request.method !== 'GET') return json({ error: 'Method not allowed.' }, 405);
       return resolvePlace(request);
