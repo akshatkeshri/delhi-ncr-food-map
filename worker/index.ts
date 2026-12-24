@@ -59,7 +59,7 @@ function titleCasePlace(value: string): string {
 }
 
 function extractName(text: string, finalUrl: string): string | undefined {
-  const place = finalUrl.match(/\/place\/([^/@?]+)/);
+  const place = finalUrl.match(/\/(?:place|search)\/([^/@?]+)/);
   if (place) {
     const name = titleCasePlace(decodeURIComponent(place[1]));
     if (name && !/^-?\d/.test(name)) return name;
@@ -117,6 +117,11 @@ function decodeBase64ish(value: string): string {
 function queryFromUrl(rawUrl: string): string | undefined {
   try {
     const url = new URL(rawUrl);
+    const pathQuery = url.pathname.match(/\/(?:place|search)\/([^/@?]+)/)?.[1];
+    if (pathQuery) {
+      const decoded = decodeURIComponent(pathQuery.replace(/\+/g, ' ')).trim();
+      if (decoded && !/^-?\d/.test(decoded)) return decoded;
+    }
     for (const key of ['q', 'query', 'destination', 'daddr', 'place_id', 'query_place_id', 'ftid', 'cid', 'ludocid']) {
       const value = url.searchParams.get(key)?.trim();
       if (value) return value;
@@ -241,7 +246,10 @@ async function resolvePlace(request: Request): Promise<Response> {
   if (!coords) {
     // Google's place page is a JS shell with no coordinates in the HTML.
     // Its embed endpoint, queried by place name, returns the exact pin.
-    const query = queryFromUrl(finalUrl) ?? extractName(html, finalUrl);
+    let query = queryFromUrl(finalUrl) ?? extractName(html, finalUrl);
+  if (query && !/delhi|noida|gurgaon|gurugram|faridabad|ghaziabad/i.test(query) && !query.startsWith('/g/')) {
+    query = `${query} Delhi NCR`;
+  }
     if (query) {
       const embed = new URL('https://www.google.com/maps/embed');
       embed.searchParams.set('origin', 'mfe');
