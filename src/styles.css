@@ -372,3 +372,14 @@ label { display: block; font-size: 13px; font-weight: 750; color: #57534e; }
   .panel { max-height: 54dvh; }
   .panel-handle { padding: 16px 16px 8px; font-size: 14px; }
 }
+
+/* Phone: closed panel is a small bar just above the tab bar, never at the top. */
+@media (max-width: 860px) {
+  .panel { top: auto; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 74px); }
+  .panel.closed {
+    top: auto; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 74px);
+    left: 14px; right: 14px; border-radius: 999px;
+  }
+  .panel.closed .panel-handle { padding: 11px 18px; }
+  .panel.closed .panel-handle::before { display: none; }
+}
