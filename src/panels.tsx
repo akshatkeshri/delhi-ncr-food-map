@@ -211,11 +211,11 @@ export function PlacesPanel(props: PlacesPanelProps) {
                   <strong className="place-name">{place.name}{foodTypeOf([...place.cuisine, ...place.tags]) && <FoodMark type={foodTypeOf([...place.cuisine, ...place.tags])!} />}</strong>
                   {takes.length > 0 ? takes.map((entry) => (
                     <span className="rec-take" key={entry.id}>
-                      {entry.mustOrder ? <>🍽️ {entry.mustOrder}</> : 'No must-order yet'}
+                      <span className="rec-must">{entry.mustOrder ? <>🍽️ {entry.mustOrder}</> : 'No must-order yet'}</span>
                       <small>@{userById.get(entry.userId)?.username ?? 'unknown'}{entry.rating != null ? ` · ${entry.rating}/10` : ''}</small>
                     </span>
                   )) : (
-                    <span className="rec-take">No must-order yet<small>@{adder?.username ?? 'unknown'}</small></span>
+                    <span className="rec-take"><span className="rec-must">No must-order yet</span><small>@{adder?.username ?? 'unknown'}</small></span>
                   )}
                 </span>
                 <span className="rec-rating">{avg != null ? <>{avg}<small>/10</small></> : '—'}</span>
