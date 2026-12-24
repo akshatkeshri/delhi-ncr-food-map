@@ -1,3 +1,4 @@
+import { FoodMark } from './foodMark';
 import { formatError } from './errors';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -445,7 +446,7 @@ export function PlaceForm(props: {
                         update('tags', (active ? rest : [...rest, tag]).join(', '));
                       }}
                     >
-                      {tag === 'pure-veg' ? 'Pure veg' : 'Non-veg'}
+                      <FoodMark type={tag === 'pure-veg' ? 'veg' : 'nonveg'} />{tag === 'pure-veg' ? 'Pure veg' : 'Non-veg'}
                     </button>
                   );
                 })}
