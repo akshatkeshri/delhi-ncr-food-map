@@ -1,5 +1,5 @@
 /* App-shell cache only. Map tiles and API responses are never bulk-cached. */
-const CACHE = 'ncr-food-map-shell-v1';
+const CACHE = 'ncr-food-map-shell-v2';
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', (event) => {
