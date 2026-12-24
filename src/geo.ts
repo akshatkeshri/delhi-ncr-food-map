@@ -191,7 +191,7 @@ function photonToSuggestion(feature: PhotonFeature): GeoSuggestion | null {
   if (!validCoords(lat, lng)) return null;
   const p = feature.properties ?? {};
   const name = p.name || p.street || p.city || 'Dropped pin';
-  const areaParts = [p.district, p.suburb, p.locality, p.street].filter(Boolean);
+  const areaParts = [p.suburb || p.locality || p.district, p.street].filter(Boolean);
   const city = p.city || p.county || p.state || '';
   const labelParts = [name, ...areaParts, city, p.state, p.country].filter(
     (part, index, all) => part && all.indexOf(part) === index,
