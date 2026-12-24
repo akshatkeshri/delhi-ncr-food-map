@@ -217,11 +217,11 @@ export function PlacesPanel(props: PlacesPanelProps) {
                 key={place.id}
                 type="button"
                 className={`rec-row${place.id === selectedPlaceId ? ' selected' : ''}`}
+                aria-label={`Show ${place.name} pin on map`}
                 onClick={() => onSelect(place)}
               >
                 <span className="rec-main">
                   <strong>{place.name}</strong>
-                  <span className="rec-area">{place.area ? `${place.area} · ` : ''}{place.city} · {priceLabel(place.priceLevel)}</span>
                   {takes.length > 0 ? takes.map((entry) => (
                     <span className="rec-take" key={entry.id}>
                       {entry.mustOrder ? <>🍽️ {entry.mustOrder}</> : 'No must-order yet'}
