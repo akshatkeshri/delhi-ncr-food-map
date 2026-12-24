@@ -263,6 +263,11 @@ export function PlaceForm(props: {
       setError('Search for the restaurant or paste its Google Maps link first.');
       return;
     }
+    const tagList = values.tags.split(',').map((item) => item.trim().toLowerCase());
+    if (!placeLocked && !tagList.includes('pure-veg') && !tagList.includes('non-veg')) {
+      setError('Pick Pure veg or Non-veg — food type is required.');
+      return;
+    }
     if (values.rating != null && !isValidRating(values.rating)) {
       setError('Rating must be a whole number from 1 to 10.');
       return;
@@ -425,33 +430,33 @@ export function PlaceForm(props: {
           />
         </label>
 
+          <div>
+            <span className="field-label">Food type</span>
+            <div className="segmented" role="group" aria-label="Pure veg or non-veg">
+              {(['pure-veg', 'non-veg'] as const).map((tag) => {
+                const tags = values.tags.split(',').map((item) => item.trim().toLowerCase()).filter(Boolean);
+                const active = tags.includes(tag);
+                return (
+                  <button
+                    key={tag}
+                    type="button"
+                    disabled={placeLocked}
+                    aria-pressed={active}
+                    className={active ? 'active' : ''}
+                    onClick={() => {
+                      const rest = tags.filter((item) => item !== 'pure-veg' && item !== 'non-veg');
+                      update('tags', [...rest, tag].join(', '));
+                    }}
+                  >
+                    <FoodMark type={tag === 'pure-veg' ? 'veg' : 'nonveg'} />{tag === 'pure-veg' ? 'Pure veg' : 'Non-veg'}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         <details className="optional-details">
           <summary>Optional details</summary>
           <div className="stack">
-            <div>
-              <span className="field-label">Food type</span>
-              <div className="segmented" role="group" aria-label="Pure veg or non-veg">
-                {(['pure-veg', 'non-veg'] as const).map((tag) => {
-                  const tags = values.tags.split(',').map((item) => item.trim().toLowerCase()).filter(Boolean);
-                  const active = tags.includes(tag);
-                  return (
-                    <button
-                      key={tag}
-                      type="button"
-                      disabled={placeLocked}
-                      aria-pressed={active}
-                      className={active ? 'active' : ''}
-                      onClick={() => {
-                        const rest = tags.filter((item) => item !== 'pure-veg' && item !== 'non-veg');
-                        update('tags', (active ? rest : [...rest, tag]).join(', '));
-                      }}
-                    >
-                      <FoodMark type={tag === 'pure-veg' ? 'veg' : 'nonveg'} />{tag === 'pure-veg' ? 'Pure veg' : 'Non-veg'}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
             <label>
               Cuisine
               <input
