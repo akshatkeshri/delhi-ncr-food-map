@@ -427,6 +427,30 @@ export function PlaceForm(props: {
         <details className="optional-details">
           <summary>Optional details</summary>
           <div className="stack">
+            <div>
+              <span className="field-label">Food type</span>
+              <div className="segmented" role="group" aria-label="Pure veg or non-veg">
+                {(['pure-veg', 'non-veg'] as const).map((tag) => {
+                  const tags = values.tags.split(',').map((item) => item.trim().toLowerCase()).filter(Boolean);
+                  const active = tags.includes(tag);
+                  return (
+                    <button
+                      key={tag}
+                      type="button"
+                      disabled={placeLocked}
+                      aria-pressed={active}
+                      className={active ? 'active' : ''}
+                      onClick={() => {
+                        const rest = tags.filter((item) => item !== 'pure-veg' && item !== 'non-veg');
+                        update('tags', (active ? rest : [...rest, tag]).join(', '));
+                      }}
+                    >
+                      {tag === 'pure-veg' ? 'Pure veg' : 'Non-veg'}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
             <label>
               Cuisine
               <input
