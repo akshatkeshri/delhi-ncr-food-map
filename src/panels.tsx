@@ -1,4 +1,5 @@
 import { formatError } from './errors';
+import { chipFoodType, foodTypeOf, FoodMark } from './foodMark';
 import { useRef, useState } from 'react';
 import { migrateState } from './stateMigration';
 import { sampleState } from './sampleData';
@@ -37,6 +38,12 @@ function Avatar({ user }: { user?: AppUser }) {
       {user?.initials ?? '?'}
     </span>
   );
+}
+
+function Chip({ chip }: { chip: string }) {
+  const type = chipFoodType(chip);
+  if (!type) return <em>{chip}</em>;
+  return <em className="food-chip"><FoodMark type={type} />{type === 'veg' ? 'Pure veg' : 'Non-veg'}</em>;
 }
 
 interface PlacesPanelProps {
@@ -124,8 +131,8 @@ export function PlacesPanel(props: PlacesPanelProps) {
               <button type="button" aria-pressed={statusFilter === 'want_to_visit'} className={statusFilter === 'want_to_visit' ? 'active' : ''} onClick={() => setStatusFilter(statusFilter === 'want_to_visit' ? 'all' : 'want_to_visit')}>Want to visit</button>
             </div>
             <div className="toggle-row" role="group" aria-label="Pure veg or non-veg">
-              <button type="button" aria-pressed={vegFilter === 'veg'} className={vegFilter === 'veg' ? 'active' : ''} onClick={() => setVegFilter(vegFilter === 'veg' ? 'all' : 'veg')}>Pure veg</button>
-              <button type="button" aria-pressed={vegFilter === 'nonveg'} className={vegFilter === 'nonveg' ? 'active' : ''} onClick={() => setVegFilter(vegFilter === 'nonveg' ? 'all' : 'nonveg')}>Non-veg</button>
+              <button type="button" aria-pressed={vegFilter === 'veg'} className={vegFilter === 'veg' ? 'active' : ''} onClick={() => setVegFilter(vegFilter === 'veg' ? 'all' : 'veg')}><FoodMark type="veg" />Pure veg</button>
+              <button type="button" aria-pressed={vegFilter === 'nonveg'} className={vegFilter === 'nonveg' ? 'active' : ''} onClick={() => setVegFilter(vegFilter === 'nonveg' ? 'all' : 'nonveg')}><FoodMark type="nonveg" />Non-veg</button>
             </div>
             <label>
               Recommended by
@@ -193,7 +200,7 @@ export function PlacesPanel(props: PlacesPanelProps) {
                 onClick={() => onSelect(place)}
               >
                 <span className="rec-main">
-                  <strong>{place.name}</strong>
+                  <strong className="place-name">{place.name}{foodTypeOf([...place.cuisine, ...place.tags]) && <FoodMark type={foodTypeOf([...place.cuisine, ...place.tags])!} />}</strong>
                   {takes.length > 0 ? takes.map((entry) => (
                     <span className="rec-take" key={entry.id}>
                       {entry.mustOrder ? <>🍽️ {entry.mustOrder}</> : 'No must-order yet'}
@@ -215,7 +222,7 @@ export function PlacesPanel(props: PlacesPanelProps) {
               onClick={() => onSelect(place)}
             >
               <span className="place-card-top">
-                <strong>{place.name}</strong>
+                <strong className="place-name">{place.name}{foodTypeOf([...place.cuisine, ...place.tags]) && <FoodMark type={foodTypeOf([...place.cuisine, ...place.tags])!} />}</strong>
                 <span>{avg != null ? `${avg}/10` : priceLabel(place.priceLevel)}</span>
               </span>
               <span className="muted">{place.area ? `${place.area} · ` : ''}{place.city}</span>
@@ -230,7 +237,7 @@ export function PlacesPanel(props: PlacesPanelProps) {
                 {place.addedBy === currentUserId ? 'you' : adder?.name ?? 'a friend'}
               </span>
               <span className="chips">
-                {[...place.cuisine, ...place.tags].slice(0, 4).map((chip) => <em key={chip}>{chip}</em>)}
+                {[...place.cuisine, ...place.tags].slice(0, 4).map((chip) => <Chip key={chip} chip={chip} />)}
               </span>
             </button>
           );
@@ -264,7 +271,7 @@ export function PlaceDetail(props: {
     <article className="detail-card" aria-label={`${place.name} details`}>
       <button type="button" className="icon-button close" aria-label="Close details" onClick={onClose}>×</button>
       <p className="eyebrow">{place.city} · {priceLabel(place.priceLevel)}</p>
-      <h2>{place.name}</h2>
+      <h2 className="place-name">{place.name}{foodTypeOf([...place.cuisine, ...place.tags]) && <FoodMark type={foodTypeOf([...place.cuisine, ...place.tags])!} />}</h2>
       <p className="muted">
         {[place.area, place.city, place.state, place.country].filter(Boolean).join(', ')}
       </p>
@@ -272,7 +279,7 @@ export function PlaceDetail(props: {
         Added by {isOwner ? 'you' : `${adder?.name ?? 'a friend'}${adder ? ` (@${adder.username})` : ''}`}
       </p>
       <div className="chips">
-        {[...place.cuisine, ...place.tags].map((chip) => <em key={chip}>{chip}</em>)}
+        {[...place.cuisine, ...place.tags].map((chip) => <Chip key={chip} chip={chip} />)}
       </div>
       <div className="entry-list">
         {entries.length === 0 && <p className="muted">No visible takes yet. Add yours.</p>}
