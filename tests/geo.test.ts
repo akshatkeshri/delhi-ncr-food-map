@@ -39,6 +39,11 @@ const kents = parseGoogleMapsText(
 );
 assert.equal(kents.query, 'kents defence colony');
 assert.equal(kents.lat, undefined);
+const searchLink = parseGoogleMapsText(
+  'https://www.google.com/maps/search/karim+hotel/data=!4m2!3m1!1s0x390ce31b00000001:0x8896556',
+);
+assert.equal(searchLink.query, 'karim hotel');
+assert.equal(searchLink.lat, undefined);
 assert.equal(isGoogleMapsUrl('https://www.google.com/maps/place/kents+defence+colony'), true);
 assert.equal(isGoogleMapsUrl('https://maps.app.goo.gl/abc123'), true);
 assert.equal(isGoogleMapsUrl('https://example.com/maps/place/x'), false);
