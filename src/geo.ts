@@ -117,7 +117,7 @@ export function parseGoogleMapsText(input: string): ParsedGoogleLocation {
       const lat = Number(match[1]);
       const lng = Number(match[2]);
       if (validCoords(lat, lng)) {
-        const placeMatch = haystack.match(/\/place\/([^/@?]+)/);
+        const placeMatch = haystack.match(/\/(?:place|search)\/([^/@?]+)/);
         return {
           lat,
           lng,
@@ -129,7 +129,7 @@ export function parseGoogleMapsText(input: string): ParsedGoogleLocation {
     }
   }
 
-  const placeMatch = haystack.match(/\/place\/([^/@?]+)/);
+  const placeMatch = haystack.match(/\/(?:place|search)\/([^/@?]+)/);
   if (placeMatch) return { query: cleanQuery(placeMatch[1]), sourceUrl, isShortLink };
 
   try {
