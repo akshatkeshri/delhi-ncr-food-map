@@ -112,7 +112,7 @@ export default function App() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<Tab>('map');
-  const [panelOpen, setPanelOpen] = useState(() => window.innerWidth > 860);
+  const [panelOpen, setPanelOpen] = useState(false);
 
   const [search, setSearch] = useState('');
   const [cityFilter, setCityFilter] = useState('All');
@@ -657,6 +657,14 @@ export default function App() {
                 hasLocation={Boolean(myLocation)}
                 selectedPlaceId={selectedPlaceId}
                 onSelect={focusPlace}
+                onAddPlace={() => {
+                  const center = mapRef.current?.getCenter();
+                  void openAddForm({
+                    lat: draft?.lat ?? center?.lat ?? 28.58,
+                    lng: draft?.lng ?? center?.lng ?? 77.22,
+                    country: 'India',
+                  });
+                }}
                 showList={tab === 'list'}
               />
             )}
@@ -724,7 +732,7 @@ export default function App() {
             className={tab === value ? 'active' : ''}
             onClick={() => {
               setTab(value);
-              setPanelOpen(true);
+              setPanelOpen(value !== 'map');
             }}
             aria-current={tab === value ? 'page' : undefined}
           >
