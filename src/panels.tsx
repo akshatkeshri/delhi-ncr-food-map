@@ -93,8 +93,6 @@ export function PlacesPanel(props: PlacesPanelProps) {
         <div className="stats-row">
           <div><strong>{totalVisible}</strong><span>on your map</span></div>
           <div><strong>{myCount}</strong><span>your recs</span></div>
-          <div><strong>{friendCount}</strong><span>friends</span></div>
-          <div><strong>{places.length}</strong><span>shown</span></div>
         </div>
         <button type="button" className="map-search-add" onClick={onAddPlace}>
           <span aria-hidden="true">🔍</span>
