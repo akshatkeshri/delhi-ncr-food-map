@@ -326,7 +326,7 @@ label { display: block; font-size: 13px; font-weight: 750; color: #57534e; }
 .toggle-row button.active { background: #292524; color: white; border-color: #292524; }
 .field-label { display: block; margin-bottom: 6px; font-weight: 700; }
 
-.food-mark { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 16px; height: 16px; border: 2px solid; border-radius: 3px; background: white; vertical-align: -2px; }
+.food-mark { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 18px; height: 18px; border: 2px solid; border-radius: 3px; background: white; vertical-align: -2px; }
 .food-mark.veg { border-color: #15803d; }
 .food-mark.veg i { width: 8px; height: 8px; border-radius: 50%; background: #15803d; }
 .food-mark.nonveg { border-color: #92400e; }
@@ -334,3 +334,5 @@ label { display: block; font-size: 13px; font-weight: 750; color: #57534e; }
 .place-name { display: inline-flex; align-items: center; gap: 8px; }
 .food-chip { display: inline-flex; align-items: center; gap: 6px; }
 .toggle-row button, .segmented button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+
+.list-veg-row { margin-bottom: 10px; }
