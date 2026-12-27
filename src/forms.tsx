@@ -66,6 +66,10 @@ export function PlaceForm(props: {
   editing: { place: Place; entryOnly: boolean } | null;
   myEntry?: PlaceEntry;
   mapCenter?: { lat: number; lng: number };
+  existingPlaces?: Place[];
+  entriesByPlace?: Map<string, PlaceEntry[]>;
+  currentUserId?: string;
+  onOpenExisting?: (place: Place) => void;
   busy: boolean;
   onClose: () => void;
   onSave: (values: PlaceFormValues) => Promise<void>;
@@ -302,6 +306,26 @@ export function PlaceForm(props: {
     }
   }
 
+  const duplicate = (() => {
+    if (editing || !pinPlaced || !props.existingPlaces?.length) return null;
+    const norm = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const target = norm(values.name);
+    return (
+      props.existingPlaces.find((place) => {
+        const dLat = (place.lat - values.lat) * 111;
+        const dLng = (place.lng - values.lng) * 98;
+        const metres = Math.sqrt(dLat * dLat + dLng * dLng) * 1000;
+        const sameName = target.length >= 4 && norm(place.name) === target;
+        return metres < 120 || (sameName && metres < 1500);
+      }) ?? null
+    );
+  })();
+  const duplicateMine = duplicate
+    ? (props.entriesByPlace?.get(duplicate.id) ?? []).some(
+        (entry) => entry.userId === props.currentUserId,
+      )
+    : false;
+
   const locationLine = values.area && values.city && values.area.toLowerCase().includes(values.city.toLowerCase()) ? values.area : [values.area, values.city].filter(Boolean).join(', ');
 
   return (
@@ -376,6 +400,21 @@ export function PlaceForm(props: {
           </div>
         )}
 
+        {duplicate && (
+          <div className="duplicate-note" role="status">
+            <span>
+              {duplicateMine
+                ? `You already have a pick at ${duplicate.name} — adding again will update it.`
+                : `${duplicate.name} is already on your map here. Add your pick to it instead of a duplicate pin.`}
+            </span>
+            {props.onOpenExisting && (
+              <button type="button" onClick={() => props.onOpenExisting?.(duplicate)}>
+                Open existing
+              </button>
+            )}
+          </div>
+        )}
+
         <label>
           Place name
           <input
@@ -405,42 +444,65 @@ export function PlaceForm(props: {
               Visited
             </button>
           </div>
-          <label>
-            Rating
-            <select
-              value={values.rating ?? ''}
-              disabled={values.status !== 'visited'}
-              onChange={(e) => update('rating', normaliseRating(e.target.value))}
-            >
-              <option value="">No rating</option>
+          <div>
+            <span className="field-label">
+              Rating{values.rating != null ? ` · ${values.rating}/10` : ''}
+              {values.status !== 'visited' ? ' (mark Visited to rate)' : ''}
+            </span>
+            <div className="rating-row" role="group" aria-label="Rating out of 10">
               {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((rating) => (
-                <option key={rating} value={rating}>{rating}/10</option>
+                <button
+                  key={rating}
+                  type="button"
+                  disabled={values.status !== 'visited'}
+                  aria-pressed={values.rating === rating}
+                  aria-label={`${rating} out of 10`}
+                  className={values.rating != null && rating <= values.rating ? 'active' : ''}
+                  onClick={() => update('rating', values.rating === rating ? null : rating)}
+                >
+                  {rating}
+                </button>
               ))}
-            </select>
-          </label>
-          <label>
-            Price
-            <select
-              disabled={placeLocked}
-              value={values.priceLevel}
-              onChange={(e) => update('priceLevel', Number(e.target.value) as PlaceFormValues['priceLevel'])}
-            >
-              <option value={1}>₹ cheap</option>
-              <option value={2}>₹₹ moderate</option>
-              <option value={3}>₹₹₹ pricey</option>
-              <option value={4}>₹₹₹₹ splurge</option>
-            </select>
-          </label>
-          <label>
-            Who sees it
-            <select
-              value={values.visibility}
-              onChange={(e) => update('visibility', e.target.value as PlaceFormValues['visibility'])}
-            >
-              <option value="friends">Friends</option>
-              <option value="private">Only me</option>
-            </select>
-          </label>
+            </div>
+          </div>
+          <div>
+            <span className="field-label">Price</span>
+            <div className="segmented price-row" role="group" aria-label="Price level">
+              {([1, 2, 3, 4] as const).map((level) => (
+                <button
+                  key={level}
+                  type="button"
+                  disabled={placeLocked}
+                  aria-pressed={values.priceLevel === level}
+                  className={values.priceLevel === level ? 'active' : ''}
+                  onClick={() => update('priceLevel', level)}
+                >
+                  {'₹'.repeat(level)}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <span className="field-label">Who sees it</span>
+            <div className="segmented" role="group" aria-label="Who sees it">
+              <button
+                type="button"
+                aria-pressed={values.visibility === 'friends'}
+                className={values.visibility === 'friends' ? 'active' : ''}
+                onClick={() => update('visibility', 'friends')}
+              >
+                Friends
+              </button>
+              <button
+                type="button"
+                aria-pressed={values.visibility === 'private'}
+                className={values.visibility === 'private' ? 'active' : ''}
+                onClick={() => update('visibility', 'private')}
+              >
+                Only me
+              </button>
+            </div>
+          </div>
         </fieldset>
 
         <label>
