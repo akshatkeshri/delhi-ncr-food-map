@@ -197,7 +197,7 @@ export function PlaceForm(props: {
         state: suggestion.state,
         country: suggestion.country || 'India',
       },
-      'Pin placed. Add your rec and save.',
+      'Pin placed. Add your pick and save.',
     );
     setQuery(suggestion.label);
   }
@@ -213,7 +213,7 @@ export function PlaceForm(props: {
         parsed.lat,
         parsed.lng,
         { name: parsed.query || values.name, sourceUrl: parsed.sourceUrl || values.sourceUrl },
-        'Pin placed from the link. Add your rec and save.',
+        'Pin placed from the link. Add your pick and save.',
       );
       return;
     }
@@ -231,7 +231,7 @@ export function PlaceForm(props: {
               name: resolved.name || parsed.query || values.name,
               sourceUrl: resolved.sourceUrl,
             },
-            'Pin placed from the link. Add your rec and save.',
+            'Pin placed from the link. Add your pick and save.',
           );
           setQuery(resolved.name || parsed.query || text);
           return;
@@ -260,7 +260,7 @@ export function PlaceForm(props: {
     try {
       const found = await searchGooglePlace(text);
       if (found) {
-        placePin(found.lat, found.lng, { name: found.name || text }, 'Pin placed from Google search. Drag it if needed, add your rec and save.');
+        placePin(found.lat, found.lng, { name: found.name || text }, 'Pin placed from Google search. Drag it if needed, add your pick and save.');
         setQuery(found.name || text);
         return;
       }
@@ -305,7 +305,7 @@ export function PlaceForm(props: {
 
   return (
     <Modal
-      title={editing ? (myEntry ? 'Edit my rec' : 'Add my rec') : 'Add a food place'}
+      title={editing ? (myEntry ? 'Edit my pick' : 'Add my pick') : 'Add a food place'}
       onClose={props.onClose}
       wide
     >
@@ -387,7 +387,7 @@ export function PlaceForm(props: {
         </label>
 
         <fieldset className="status-fieldset compact-take">
-          <legend>Your rec</legend>
+          <legend>Your pick</legend>
           <div className="segmented" role="group" aria-label="Visited or want to visit">
             <button
               type="button"
@@ -529,7 +529,7 @@ export function PlaceForm(props: {
         </details>
 
         {placeLocked && (
-          <p className="hint">Place details belong to whoever added it. You are editing only your rec.</p>
+          <p className="hint">Place details belong to whoever added it. You are editing only your pick.</p>
         )}
         {error && <p className="form-error" role="alert">{error}</p>}
         <div className="form-actions">
@@ -579,7 +579,7 @@ export function AuthScreen(props: {
   return (
     <Modal title="Sign in to Food Map" onClose={props.onClose}>
       <p className="hint">
-        Your map is personal: your recs plus only your accepted friends’ recs.
+        Your map is personal: your picks plus only your accepted friends’ picks.
         {!props.configured && ' Live accounts are not connected yet, so explore the demo meanwhile.'}
       </p>
       <button
