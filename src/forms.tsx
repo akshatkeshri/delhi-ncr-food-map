@@ -166,7 +166,7 @@ export function PlaceForm(props: {
       if (reverse) {
         setValues((prev) => ({
           ...prev,
-          area: reverse.area || prev.area,
+          area: prev.area || reverse.area,
           city: reverse.city || prev.city || 'Delhi',
           state: reverse.state || prev.state,
           country: reverse.country || prev.country || 'India',
@@ -229,6 +229,7 @@ export function PlaceForm(props: {
             resolved.lng,
             {
               name: resolved.name || parsed.query || values.name,
+              area: resolved.address || values.area,
               sourceUrl: resolved.sourceUrl,
             },
             'Pin placed from the link. Add your pick and save.',
@@ -260,7 +261,7 @@ export function PlaceForm(props: {
     try {
       const found = await searchGooglePlace(text);
       if (found) {
-        placePin(found.lat, found.lng, { name: found.name || text }, 'Pin placed from Google search. Drag it if needed, add your pick and save.');
+        placePin(found.lat, found.lng, { name: found.name || text, area: found.address || '' }, 'Pin placed from Google search. Drag it if needed, add your pick and save.');
         setQuery(found.name || text);
         return;
       }
@@ -301,7 +302,7 @@ export function PlaceForm(props: {
     }
   }
 
-  const locationLine = [values.area, values.city].filter(Boolean).join(', ');
+  const locationLine = values.area && values.city && values.area.toLowerCase().includes(values.city.toLowerCase()) ? values.area : [values.area, values.city].filter(Boolean).join(', ');
 
   return (
     <Modal
