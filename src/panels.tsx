@@ -92,7 +92,7 @@ export function PlacesPanel(props: PlacesPanelProps) {
       <div>
         <div className="stats-row">
           <div><strong>{totalVisible}</strong><span>on your map</span></div>
-          <div><strong>{myCount}</strong><span>your recs</span></div>
+          <div><strong>{myCount}</strong><span>your picks</span></div>
         </div>
         <button type="button" className="map-search-add" onClick={onAddPlace}>
           <span aria-hidden="true">🔍</span>
@@ -107,18 +107,18 @@ export function PlacesPanel(props: PlacesPanelProps) {
     <div>
       {!showList && <div className="stats-row">
         <div><strong>{totalVisible}</strong><span>on your map</span></div>
-        <div><strong>{myCount}</strong><span>your recs</span></div>
+        <div><strong>{myCount}</strong><span>your picks</span></div>
         <div><strong>{friendCount}</strong><span>friends</span></div>
         <div><strong>{places.length}</strong><span>shown</span></div>
       </div>}
       {mode === 'demo' && (
         <p className="demo-note">
-          Demo mode: sample friends and pins, saved only in this browser. Pending/stranger recs are
+          Demo mode: sample friends and pins, saved only in this browser. Pending/stranger picks are
           hidden — accept Aarav in Friends to see his pins appear. Connect Supabase for real sharing.
         </p>
       )}
       {!showList && friendCount === 0 && (
-        <p className="demo-note">No friends yet — your map only shows your own recs. Add friends to see theirs.</p>
+        <p className="demo-note">No friends yet — your map only shows your own picks. Add friends to see theirs.</p>
       )}
       <div className="list-toolbar">
         <span>{places.length} {places.length === 1 ? 'place' : 'places'}</span>
@@ -164,7 +164,7 @@ export function PlacesPanel(props: PlacesPanelProps) {
         </div>
       </details>
 
-      <div className={showList ? 'rec-list' : 'place-list'}>
+      <div className={showList ? 'pick-list' : 'place-list'}>
         {places.length === 0 && (
           <div className="empty-state">
             <strong>No pins match.</strong>
@@ -186,22 +186,22 @@ export function PlacesPanel(props: PlacesPanelProps) {
               <button
                 key={place.id}
                 type="button"
-                className={`rec-row${place.id === selectedPlaceId ? ' selected' : ''}`}
+                className={`pick-row${place.id === selectedPlaceId ? ' selected' : ''}`}
                 aria-label={`Show ${place.name} pin on map`}
                 onClick={() => onSelect(place)}
               >
-                <span className="rec-main">
+                <span className="pick-main">
                   <strong className="place-name">{place.name}{foodTypeOf([...place.cuisine, ...place.tags]) === 'veg' && <FoodMark type="veg" />}</strong>
                   {takes.length > 0 ? takes.map((entry) => (
-                    <span className="rec-take" key={entry.id}>
-                      <span className="rec-must">{entry.mustOrder ? <>🍽️ {entry.mustOrder}</> : 'No must-order yet'}</span>
+                    <span className="pick-take" key={entry.id}>
+                      <span className="pick-must">{entry.mustOrder ? <>🍽️ {entry.mustOrder}</> : 'No must-order yet'}</span>
                       <small>@{userById.get(entry.userId)?.username ?? 'unknown'}{entry.rating != null ? ` · ${entry.rating}/10` : ''}</small>
                     </span>
                   )) : (
-                    <span className="rec-take"><span className="rec-must">No must-order yet</span><small>@{adder?.username ?? 'unknown'}</small></span>
+                    <span className="pick-take"><span className="pick-must">No must-order yet</span><small>@{adder?.username ?? 'unknown'}</small></span>
                   )}
                 </span>
-                <span className="rec-rating">{avg != null ? <>{avg}<small>/10</small></> : '—'}</span>
+                <span className="pick-rating">{avg != null ? <>{avg}<small>/10</small></> : '—'}</span>
               </button>
             );
           }
@@ -224,7 +224,7 @@ export function PlacesPanel(props: PlacesPanelProps) {
               )}
               <span className="muted">
                 {entries.some((entry) => entry.status === 'visited') ? 'Visited · ' : 'Want to visit · '}
-                {entries.length} {entries.length === 1 ? 'rec' : 'recs'} · added by{' '}
+                {entries.length} {entries.length === 1 ? 'pick' : 'picks'} · added by{' '}
                 {place.addedBy === currentUserId ? 'you' : adder?.name ?? 'a friend'}
               </span>
               <span className="chips">
@@ -237,7 +237,7 @@ export function PlacesPanel(props: PlacesPanelProps) {
       {!showList && <div className="legend" aria-label="Pin legend">
         <span><i className="dot want" /> Your want-to-visit</span>
         <span><i className="dot visited" /> Your visited</span>
-        <span><i className="dot friend" /> Friend’s rec</span>
+        <span><i className="dot friend" /> Friend’s pick</span>
       </div>}
     </div>
   );
@@ -276,7 +276,7 @@ export function PlaceDetail(props: {
         )}
       </div>
       <div className="entry-list">
-        {entries.length === 0 && <p className="muted">No recs yet. Add yours.</p>}
+        {entries.length === 0 && <p className="muted">No picks yet. Add yours.</p>}
         {entries.map((entry) => {
           const user = userById.get(entry.userId);
           return (
@@ -308,13 +308,13 @@ export function PlaceDetail(props: {
           <a href={place.sourceUrl} target="_blank" rel="noreferrer">Source link</a>
         )}
         <button type="button" className="primary" onClick={() => onEdit(!isOwner)}>
-          {mine ? 'Edit my rec' : 'Add my rec'}
+          {mine ? 'Edit my pick' : 'Add my pick'}
         </button>
-        {mine && <button type="button" className="danger" onClick={onDeleteEntry}>Remove my rec</button>}
+        {mine && <button type="button" className="danger" onClick={onDeleteEntry}>Remove my pick</button>}
         {isOwner && <button type="button" className="danger" onClick={onDeletePlace}>Delete place</button>}
       </div>
       {!isOwner && (
-        <p className="hint">Place details are edited by whoever added it; your rec is always yours.</p>
+        <p className="hint">Place details are edited by whoever added it; your pick is always yours.</p>
       )}
     </article>
   );
@@ -357,7 +357,7 @@ export function FriendsPanel(props: PanelSharedProps) {
         await refreshLive(me);
         onNotice(
           result === 'accepted'
-            ? 'Friend added — their recs are now on your map.'
+            ? 'Friend added — their picks are now on your map.'
             : result === 'requested'
               ? 'Friend request sent.'
               : result === 'already_friends'
@@ -418,10 +418,10 @@ export function FriendsPanel(props: PanelSharedProps) {
     });
     onNotice(
       change === 'accept'
-        ? 'Friend added — their recs are now on your map.'
+        ? 'Friend added — their picks are now on your map.'
         : change === 'block'
-          ? 'Blocked. Their recs are hidden from your map.'
-          : 'Removed. Their recs are hidden from your map.',
+          ? 'Blocked. Their picks are hidden from your map.'
+          : 'Removed. Their picks are hidden from your map.',
     );
   }
 
@@ -497,7 +497,7 @@ export function FriendsPanel(props: PanelSharedProps) {
   return (
     <div className="stack">
       <p className="hint">
-        Your map shows your recs plus accepted friends’ recs only. No followers, no public feed.
+        Your map shows your picks plus accepted friends’ picks only. No followers, no public feed.
       </p>
 
       <form onSubmit={searchUsers} className="stack">
@@ -758,7 +758,7 @@ export function ProfilePanel(
         </div>
       </div>
       <div className="stats-row">
-        <div><strong>{myEntries.length}</strong><span>my recs</span></div>
+        <div><strong>{myEntries.length}</strong><span>my picks</span></div>
         <div><strong>{myEntries.filter((e) => e.status === 'visited').length}</strong><span>visited</span></div>
         <div><strong>{myEntries.filter((e) => e.status === 'want_to_visit').length}</strong><span>want</span></div>
         <div><strong>{friendCount}</strong><span>friends</span></div>
@@ -831,8 +831,8 @@ export function ProfilePanel(
         )}
       </div>
       <p className="hint">
-        Privacy: friends see your friends-visible recs only. Private recs stay yours. Removing or
-        blocking a friend hides their recs from your map immediately.
+        Privacy: friends see your friends-visible picks only. Private picks stay yours. Removing or
+        blocking a friend hides their picks from your map immediately.
       </p>
     </div>
   );
