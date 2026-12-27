@@ -69,10 +69,28 @@ interface PlacesPanelProps {
   sortMode: 'recent' | 'rating' | 'distance';
   setSortMode: (value: 'recent' | 'rating' | 'distance') => void;
   hasLocation: boolean;
+  myLocation: { lat: number; lng: number } | null;
+  onRequestLocation: () => void;
   selectedPlaceId: string | null;
   onSelect: (place: Place) => void;
   onAddPlace: () => void;
   showList: boolean;
+}
+
+function formatDistance(
+  from: { lat: number; lng: number } | null,
+  place: Place,
+): string | null {
+  if (!from) return null;
+  const rad = Math.PI / 180;
+  const dLat = (place.lat - from.lat) * rad;
+  const dLng = (place.lng - from.lng) * rad;
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(from.lat * rad) * Math.cos(place.lat * rad) * Math.sin(dLng / 2) ** 2;
+  const km = 6371 * 2 * Math.asin(Math.sqrt(h));
+  if (km < 1) return `${Math.max(50, Math.round((km * 1000) / 50) * 50)} m`;
+  return `${km < 10 ? km.toFixed(1) : Math.round(km)} km`;
 }
 
 export function PlacesPanel(props: PlacesPanelProps) {
@@ -80,7 +98,7 @@ export function PlacesPanel(props: PlacesPanelProps) {
     mode, places, totalVisible, entriesByPlace, userById, currentUserId, friendCount,
     search, setSearch,
     statusFilter, setStatusFilter, vegFilter, setVegFilter,
-    personFilter, setPersonFilter, personOptions, priceFilter, setPriceFilter, sortMode, setSortMode, hasLocation,
+    personFilter, setPersonFilter, personOptions, priceFilter, setPriceFilter, sortMode, setSortMode, hasLocation, myLocation, onRequestLocation,
     selectedPlaceId, onSelect, onAddPlace, showList,
   } = props;
   useEffect(() => { if (search) setSearch(''); }, [search, setSearch]);
@@ -123,14 +141,18 @@ export function PlacesPanel(props: PlacesPanelProps) {
       )}
       <div className="list-toolbar">
         <span>{places.length} {places.length === 1 ? 'place' : 'places'}</span>
-        <label>
-          Sort
-          <select value={sortMode} onChange={(event) => setSortMode(event.target.value as PlacesPanelProps['sortMode'])}>
-            <option value="recent">Recently added</option>
-            <option value="rating">Highest rated</option>
-            <option value="distance" disabled={!hasLocation}>Nearest</option>
-          </select>
-        </label>
+      </div>
+      <div className="toggle-row pill-row sort-row" role="group" aria-label="Sort places">
+        <button type="button" aria-pressed={sortMode === 'recent'} className={sortMode === 'recent' ? 'active' : ''} onClick={() => setSortMode('recent')}>Recent</button>
+        <button type="button" aria-pressed={sortMode === 'rating'} className={sortMode === 'rating' ? 'active' : ''} onClick={() => setSortMode('rating')}>Top rated</button>
+        <button
+          type="button"
+          aria-pressed={sortMode === 'distance'}
+          className={sortMode === 'distance' ? 'active' : ''}
+          onClick={() => (hasLocation ? setSortMode('distance') : onRequestLocation())}
+        >
+          ◎ Nearest
+        </button>
       </div>
       <div className="toggle-row pill-row" role="group" aria-label="Pure veg or non-veg">
         <button type="button" aria-pressed={vegFilter === 'veg'} className={vegFilter === 'veg' ? 'active' : ''} onClick={() => setVegFilter(vegFilter === 'veg' ? 'all' : 'veg')}><FoodMark type="veg" />Pure veg</button>
@@ -152,16 +174,28 @@ export function PlacesPanel(props: PlacesPanelProps) {
               ))}
             </select>
           </label>
-          <label>
-            Price
-            <select value={priceFilter} onChange={(event) => setPriceFilter(event.target.value)}>
-              <option value="all">Any price</option>
-              <option value="1">₹ cheap</option>
-              <option value="2">₹₹ moderate</option>
-              <option value="3">₹₹₹ pricey</option>
-              <option value="4">₹₹₹₹ splurge</option>
-            </select>
-          </label>
+          <div>
+            <span className="field-label">Price</span>
+            <div className="toggle-row pill-row" role="group" aria-label="Price filter">
+              {[
+                ['all', 'Any'],
+                ['1', '₹'],
+                ['2', '₹₹'],
+                ['3', '₹₹₹'],
+                ['4', '₹₹₹₹'],
+              ].map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={priceFilter === value}
+                  className={priceFilter === value ? 'active' : ''}
+                  onClick={() => setPriceFilter(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       </details>
 
@@ -202,7 +236,12 @@ export function PlacesPanel(props: PlacesPanelProps) {
                     <span className="pick-take"><span className="pick-must">No must-order yet</span><small>@{adder?.username ?? 'unknown'}</small></span>
                   )}
                 </span>
-                <span className="pick-rating">{avg != null ? <>{avg}<small>/10</small></> : '—'}</span>
+                <span className="pick-side">
+                  <span className="pick-rating">{avg != null ? <>{avg}<small>/10</small></> : '—'}</span>
+                  {formatDistance(myLocation, place) && (
+                    <small className="pick-distance">{formatDistance(myLocation, place)}</small>
+                  )}
+                </span>
               </button>
             );
           }
@@ -291,6 +330,34 @@ export function PlaceDetail(props: {
       cancelled = true;
     };
   }, [place.id, place.name, place.city, place.lat, place.lng, storedAddress]);
+  const [shareNote, setShareNote] = useState('');
+  async function sharePick() {
+    const best =
+      mine ??
+      [...entries].sort((x, y) => (y.rating ?? 0) - (x.rating ?? 0))[0];
+    const lines = [
+      `📍 ${place.name}${best?.rating != null ? ` — ${best.rating}/10` : ''}`,
+      best?.mustOrder ? `🍽️ Must order: ${best.mustOrder}` : '',
+      addressLine,
+      `Directions: https://www.google.com/maps/dir/?api=1&destination=${place.lat},${place.lng}`,
+    ].filter(Boolean);
+    const text = lines.join('\n');
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: place.name, text });
+        return;
+      }
+      throw new Error('no-share');
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      try {
+        await navigator.clipboard.writeText(text);
+        setShareNote('Copied — paste it anywhere');
+      } catch {
+        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noreferrer');
+      }
+    }
+  }
   const addressLine =
     storedAddress ||
     googleAddress ||
@@ -341,9 +408,11 @@ export function PlaceDetail(props: {
         <a href={`https://www.google.com/maps/search/?api=1&query=${query}`} target="_blank" rel="noreferrer">
           Open in Google Maps
         </a>
+        <button type="button" onClick={() => void sharePick()}>Share pick</button>
         {place.sourceUrl && (
           <a href={place.sourceUrl} target="_blank" rel="noreferrer">Source link</a>
         )}
+        {shareNote && <span className="hint" role="status">{shareNote}</span>}
         <button type="button" className="primary" onClick={() => onEdit(!isOwner)}>
           {mine ? 'Edit my pick' : 'Add my pick'}
         </button>
