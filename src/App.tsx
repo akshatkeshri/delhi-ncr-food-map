@@ -92,10 +92,15 @@ function distanceKm(a: { lat: number; lng: number }, b: { lat: number; lng: numb
   return 6371 * 2 * Math.asin(Math.sqrt(h));
 }
 
-function pinIcon(kind: 'want' | 'visited' | 'friend' | 'draft', selected = false): L.DivIcon {
+function pinIcon(
+  kind: 'want' | 'visited' | 'friend' | 'draft',
+  selected = false,
+  rating?: number | null,
+): L.DivIcon {
+  const label = kind === 'draft' ? '📍' : rating != null ? String(rating) : '🍴';
   return L.divIcon({
     className: 'food-pin-wrap',
-    html: `<div class="food-pin ${kind}${selected ? ' selected' : ''}"><span>${kind === 'draft' ? '📍' : '🍴'}</span></div>`,
+    html: `<div class="food-pin ${kind}${selected ? ' selected' : ''}"><span>${label}</span></div>`,
     iconSize: [42, 42],
     iconAnchor: [21, 38],
   });
@@ -298,11 +303,15 @@ export default function App() {
       maxBounds: ncrBounds,
       maxBoundsViscosity: 1,
     }).setView([28.58, 77.22], 11);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    // CARTO Voyager: cleaner, more colourful basemap than default OSM raster,
+    // still free with attribution and no API key.
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
       minZoom: 10,
-      maxZoom: 19,
+      maxZoom: 20,
       bounds: ncrBounds,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      subdomains: 'abcd',
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
     }).addTo(map);
     markersRef.current = L.layerGroup().addTo(map);
     map.on('click', (event: L.LeafletMouseEvent) => {
@@ -313,6 +322,22 @@ export default function App() {
       map.remove();
       mapRef.current = null;
     };
+  }, []);
+
+  // If location permission was already granted, pick it up silently so list
+  // distances and Nearest sort work without tapping Near me first.
+  useEffect(() => {
+    let cancelled = false;
+    navigator.permissions
+      ?.query({ name: 'geolocation' })
+      .then((status) => {
+        if (!cancelled && status.state === 'granted') nearMe({ fly: false, quiet: true });
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   mapClickRef.current = (lat, lng) => {
@@ -329,8 +354,12 @@ export default function App() {
       const entries = entriesByPlace.get(place.id) ?? [];
       const mine = entries.find((entry) => entry.userId === state.currentUserId);
       const kind = mine ? (mine.status === 'visited' ? 'visited' : 'want') : 'friend';
+      const ratings = entries.map((entry) => entry.rating).filter((r): r is number => r != null);
+      const avg = ratings.length
+        ? Math.round((ratings.reduce((x, y) => x + y, 0) / ratings.length) * 10) / 10
+        : null;
       const marker = L.marker([place.lat, place.lng], {
-        icon: pinIcon(kind, place.id === selectedPlaceId),
+        icon: pinIcon(kind, place.id === selectedPlaceId, avg),
         title: place.name,
       });
       marker.bindTooltip(`${place.name} · ${place.area}, ${place.city}`, { direction: 'top', offset: [0, -34] });
@@ -370,29 +399,31 @@ export default function App() {
     setTab('map');
   }
 
-  function nearMe() {
+  function nearMe(options: { fly?: boolean; quiet?: boolean } = {}) {
     if (!navigator.geolocation) {
-      setError('Geolocation is not available in this browser.');
+      if (!options.quiet) setError('Geolocation is not available in this browser.');
       return;
     }
     navigator.geolocation.getCurrentPosition(
       (position) => {
         const loc = { lat: position.coords.latitude, lng: position.coords.longitude };
         if (!isInDelhiNcr(loc.lat, loc.lng)) {
-          setError('You are outside Delhi NCR. This map only covers Delhi, Noida, Gurgaon and nearby NCR areas.');
+          if (!options.quiet) {
+            setError('You are outside Delhi NCR. This map only covers Delhi, Noida, Gurgaon and nearby NCR areas.');
+          }
           return;
         }
         setMyLocation(loc);
-        mapRef.current?.flyTo([loc.lat, loc.lng], 14, { duration: 0.8 });
+        if (options.fly !== false) mapRef.current?.flyTo([loc.lat, loc.lng], 14, { duration: 0.8 });
         if (mapRef.current) {
           locationMarkerRef.current?.remove();
           locationMarkerRef.current = L.circleMarker([loc.lat, loc.lng], {
             radius: 9, color: '#0369a1', weight: 3, fillColor: '#38bdf8', fillOpacity: 0.9,
           }).addTo(mapRef.current);
         }
-        setNotice('Showing places near you. Tap the map to drop a pin here.');
+        if (!options.quiet) setNotice('Showing places near you. Tap the map to drop a pin here.');
       },
-      () => setError('Could not get your location. Check browser location permission.'),
+      () => { if (!options.quiet) setError('Could not get your location. Check browser location permission.'); },
       { enableHighAccuracy: true, timeout: 10000 },
     );
   }
@@ -560,7 +591,7 @@ export default function App() {
           <span className={`mode-badge${mode === 'live' ? ' live' : ''}`}>{mode}</span>
         </div>
         <div className="top-actions">
-          <button type="button" onClick={nearMe}>◎ Near me</button>
+          <button type="button" onClick={() => nearMe()}>◎ Near me</button>
           <button
             type="button"
             className="primary"
@@ -655,6 +686,8 @@ export default function App() {
                 sortMode={sortMode}
                 setSortMode={setSortMode}
                 hasLocation={Boolean(myLocation)}
+                myLocation={myLocation}
+                onRequestLocation={() => { nearMe({ fly: false }); setSortMode('distance'); }}
                 selectedPlaceId={selectedPlaceId}
                 onSelect={focusPlace}
                 onAddPlace={() => {
@@ -755,6 +788,14 @@ export default function App() {
               : undefined
           }
           mapCenter={mapRef.current?.getCenter()}
+          existingPlaces={myVisiblePlaces}
+          entriesByPlace={entriesByPlace}
+          currentUserId={state.currentUserId}
+          onOpenExisting={(place) => {
+            setAddOpen(false);
+            setEditing(null);
+            focusPlace(place);
+          }}
           busy={busy}
           onClose={() => {
             setAddOpen(false);
