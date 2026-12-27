@@ -92,15 +92,10 @@ function distanceKm(a: { lat: number; lng: number }, b: { lat: number; lng: numb
   return 6371 * 2 * Math.asin(Math.sqrt(h));
 }
 
-function pinIcon(
-  kind: 'want' | 'visited' | 'friend' | 'draft',
-  selected = false,
-  rating?: number | null,
-): L.DivIcon {
-  const label = kind === 'draft' ? '📍' : rating != null ? String(rating) : '🍴';
+function pinIcon(kind: 'want' | 'visited' | 'friend' | 'draft', selected = false): L.DivIcon {
   return L.divIcon({
     className: 'food-pin-wrap',
-    html: `<div class="food-pin ${kind}${selected ? ' selected' : ''}"><span>${label}</span></div>`,
+    html: `<div class="food-pin ${kind}${selected ? ' selected' : ''}"><span>${kind === 'draft' ? '📍' : '🍴'}</span></div>`,
     iconSize: [42, 42],
     iconAnchor: [21, 38],
   });
@@ -303,15 +298,16 @@ export default function App() {
       maxBounds: ncrBounds,
       maxBoundsViscosity: 1,
     }).setView([28.58, 77.22], 11);
-    // CARTO Voyager: cleaner, more colourful basemap than default OSM raster,
-    // still free with attribution and no API key.
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+    // OSM France style: cleaner and more colourful than default OSM raster,
+    // free with attribution and no API key. (CARTO basemaps now watermark
+    // tiles without a key, so they are out.)
+    L.tileLayer('https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png', {
       minZoom: 10,
       maxZoom: 20,
       bounds: ncrBounds,
-      subdomains: 'abcd',
+      subdomains: 'abc',
       attribution:
-        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, tiles &copy; <a href="https://www.openstreetmap.fr">OSM France</a>',
     }).addTo(map);
     markersRef.current = L.layerGroup().addTo(map);
     map.on('click', (event: L.LeafletMouseEvent) => {
@@ -354,12 +350,8 @@ export default function App() {
       const entries = entriesByPlace.get(place.id) ?? [];
       const mine = entries.find((entry) => entry.userId === state.currentUserId);
       const kind = mine ? (mine.status === 'visited' ? 'visited' : 'want') : 'friend';
-      const ratings = entries.map((entry) => entry.rating).filter((r): r is number => r != null);
-      const avg = ratings.length
-        ? Math.round((ratings.reduce((x, y) => x + y, 0) / ratings.length) * 10) / 10
-        : null;
       const marker = L.marker([place.lat, place.lng], {
-        icon: pinIcon(kind, place.id === selectedPlaceId, avg),
+        icon: pinIcon(kind, place.id === selectedPlaceId),
         title: place.name,
       });
       marker.bindTooltip(`${place.name} · ${place.area}, ${place.city}`, { direction: 'top', offset: [0, -34] });
