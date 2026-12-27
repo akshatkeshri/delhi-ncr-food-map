@@ -1,4 +1,5 @@
 import { formatError } from './errors';
+import { searchGooglePlace } from './geo';
 import { chipFoodType, foodTypeOf, FoodMark } from './foodMark';
 import { useEffect, useRef, useState } from 'react';
 import { migrateState } from './stateMigration';
@@ -258,14 +259,50 @@ export function PlaceDetail(props: {
   const isOwner = place.addedBy === currentUserId;
   const adder = userById.get(place.addedBy);
   const query = encodeURIComponent(`${place.name}, ${place.area}, ${place.city}`);
+  // Exact Google address: stored in area for new places; older places fetch
+  // it once here (verified against the pin) and cache it on this device.
+  const storedAddress = /\b\d{6}\b/.test(place.area) ? place.area : '';
+  const [googleAddress, setGoogleAddress] = useState('');
+  useEffect(() => {
+    setGoogleAddress('');
+    if (storedAddress) return;
+    const cacheKey = `foodmap-address:${place.id}`;
+    try {
+      const cached = window.localStorage.getItem(cacheKey);
+      if (cached) {
+        setGoogleAddress(cached);
+        return;
+      }
+    } catch {
+      // Cache is best-effort only.
+    }
+    let cancelled = false;
+    void searchGooglePlace(`${place.name} ${place.city}`).then((found) => {
+      if (cancelled || !found?.address) return;
+      if (Math.abs(found.lat - place.lat) > 0.008 || Math.abs(found.lng - place.lng) > 0.008) return;
+      setGoogleAddress(found.address);
+      try {
+        window.localStorage.setItem(cacheKey, found.address);
+      } catch {
+        // Cache is best-effort only.
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [place.id, place.name, place.city, place.lat, place.lng, storedAddress]);
+  const addressLine =
+    storedAddress ||
+    googleAddress ||
+    [place.area.split(',').map((part) => part.trim()).filter(Boolean).slice(-2).join(', '), place.city]
+      .filter(Boolean)
+      .join(', ');
   return (
     <article className="detail-card" aria-label={`${place.name} details`}>
       <button type="button" className="icon-button close" aria-label="Close details" onClick={onClose}>×</button>
       <p className="eyebrow">{place.city} · {priceLabel(place.priceLevel)}</p>
       <h2 className="place-name">{place.name}{foodTypeOf([...place.cuisine, ...place.tags]) && <FoodMark type={foodTypeOf([...place.cuisine, ...place.tags])!} />}</h2>
-      <p className="muted">
-        {[place.area.split(',').map((part) => part.trim()).filter(Boolean).slice(-2).join(', '), place.city].filter(Boolean).join(', ')}
-      </p>
+      <p className="muted">{addressLine}</p>
       <p className="muted">
         Added by {isOwner ? 'you' : `${adder?.name ?? 'a friend'}${adder ? ` (@${adder.username})` : ''}`}
       </p>
