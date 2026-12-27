@@ -49,6 +49,7 @@ export function isGoogleMapsUrl(input: string): boolean {
 
 export interface ResolvedGooglePlace {
   name?: string;
+  address?: string;
   lat: number;
   lng: number;
   sourceUrl: string;
@@ -81,6 +82,7 @@ export async function resolveGoogleMapsLink(
       lat: data.lat,
       lng: data.lng,
       name: typeof data.name === 'string' ? data.name : undefined,
+      address: typeof data.address === 'string' ? data.address : undefined,
       sourceUrl,
       finalUrl: typeof data.finalUrl === 'string' ? data.finalUrl : undefined,
     };
@@ -96,14 +98,14 @@ export async function resolveGoogleMapsLink(
  */
 export async function searchGooglePlace(
   query: string,
-): Promise<{ lat: number; lng: number; name?: string } | null> {
+): Promise<{ lat: number; lng: number; name?: string; address?: string } | null> {
   try {
     const response = await fetch(`/api/search-place?q=${encodeURIComponent(query.trim())}`);
     if (!response.ok) return null;
-    const data = (await response.json()) as { lat?: unknown; lng?: unknown; name?: unknown };
+    const data = (await response.json()) as { lat?: unknown; lng?: unknown; name?: unknown; address?: unknown };
     if (typeof data.lat !== 'number' || typeof data.lng !== 'number') return null;
     if (!validCoords(data.lat, data.lng) || !isInDelhiNcr(data.lat, data.lng)) return null;
-    return { lat: data.lat, lng: data.lng, name: typeof data.name === 'string' ? data.name : undefined };
+    return { lat: data.lat, lng: data.lng, name: typeof data.name === 'string' ? data.name : undefined, address: typeof data.address === 'string' ? data.address : undefined };
   } catch {
     return null;
   }
