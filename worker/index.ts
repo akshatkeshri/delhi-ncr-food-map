@@ -157,7 +157,29 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
-async function embedLookup(rawQuery: string): Promise<{ lat: number; lng: number; name?: string } | null> {
+function extractAddress(html: string, name?: string): string | undefined {
+  const candidates: string[] = [];
+  for (const match of html.matchAll(/"([^"]{10,180})"/g)) {
+    const value = decodeHtml(match[1].replace(/\\u0026/g, '&'));
+    if (!/\b\d{6}\b/.test(value)) continue;
+    if ((value.match(/,/g) ?? []).length < 3) continue;
+    if (/https?:|www\./i.test(value)) continue;
+    candidates.push(value.replace(/,\s*India$/i, '').trim());
+  }
+  if (!candidates.length) return undefined;
+  const cleanName = name?.trim().toLowerCase();
+  const withoutName = cleanName
+    ? candidates.filter(
+        (value) => !value.split(',').some((part) => part.trim().toLowerCase() === cleanName),
+      )
+    : candidates;
+  const pool = withoutName.length ? withoutName : candidates;
+  return pool.sort((a, b) => b.length - a.length)[0];
+}
+
+async function embedLookup(
+  rawQuery: string,
+): Promise<{ lat: number; lng: number; name?: string; address?: string } | null> {
   let query = rawQuery;
   if (!/delhi|noida|gurgaon|gurugram|faridabad|ghaziabad/i.test(query) && !query.startsWith('/g/')) {
     query = `${query} Delhi NCR`;
@@ -180,12 +202,32 @@ async function embedLookup(rawQuery: string): Promise<{ lat: number; lng: number
     const coords = extractCoords(embedHtml);
     if (!coords) return null;
     const nameMatch = embedHtml.match(/"([^"]{2,80})",\["/);
-    return { ...coords, name: nameMatch ? decodeHtml(nameMatch[1]) : undefined };
+    const name = nameMatch ? decodeHtml(nameMatch[1]) : undefined;
+    return { ...coords, name, address: extractAddress(embedHtml, name) };
   } catch {
     return null;
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function withAddress(
+  coords: { lat: number; lng: number },
+  name: string | undefined,
+  finalUrl: string,
+): Promise<Response> {
+  let address: string | undefined;
+  if (name) {
+    const found = await embedLookup(name);
+    if (
+      found?.address &&
+      Math.abs(found.lat - coords.lat) < 0.008 &&
+      Math.abs(found.lng - coords.lng) < 0.008
+    ) {
+      address = found.address;
+    }
+  }
+  return json({ ...coords, name, address, finalUrl });
 }
 
 async function resolvePlace(request: Request): Promise<Response> {
@@ -204,7 +246,7 @@ async function resolvePlace(request: Request): Promise<Response> {
   // Coordinates already present in the pasted link need no fetch.
   const direct = extractCoords(current.toString());
   if (direct) {
-    return json({ ...direct, name: extractName('', current.toString()), finalUrl: current.toString() });
+    return withAddress(direct, extractName('', current.toString()), current.toString());
   }
 
   let finalUrl = current.toString();
@@ -214,7 +256,7 @@ async function resolvePlace(request: Request): Promise<Response> {
       const fallbackQuery = queryFromUrl(target);
       const fallback = fallbackQuery ? await embedLookup(fallbackQuery) : null;
       if (fallback) {
-        return json({ lat: fallback.lat, lng: fallback.lng, name: fallback.name ?? extractName('', target), finalUrl: target });
+        return json({ lat: fallback.lat, lng: fallback.lng, name: fallback.name ?? extractName('', target), address: fallback.address, finalUrl: target });
       }
       return json({ error: 'Redirect left Google Maps; refusing to follow it.' }, 400);
     }
@@ -266,11 +308,7 @@ async function resolvePlace(request: Request): Promise<Response> {
       }
       const fromRedirect = extractCoords(next.toString());
       if (fromRedirect) {
-        return json({
-          ...fromRedirect,
-          name: extractName('', next.toString()),
-          finalUrl: next.toString(),
-        });
+        return withAddress(fromRedirect, extractName('', next.toString()), next.toString());
       }
       current = next;
       continue;
@@ -285,12 +323,14 @@ async function resolvePlace(request: Request): Promise<Response> {
   let coords = extractCoords(`${finalUrl}
 ${html}`);
   let embedName: string | undefined;
+  let embedAddress: string | undefined;
   if (!coords) {
     const query = queryFromUrl(finalUrl) ?? queryFromUrl(target) ?? extractName(html, finalUrl);
     const fallback = query ? await embedLookup(query) : null;
     if (fallback) {
       coords = { lat: fallback.lat, lng: fallback.lng };
       embedName = fallback.name;
+      embedAddress = fallback.address;
     }
   }
   if (!coords) {
@@ -303,7 +343,10 @@ ${html}`);
       404,
     );
   }
-  return json({ ...coords, name: embedName ?? extractName(html, finalUrl), finalUrl });
+  if (embedAddress) {
+    return json({ ...coords, name: embedName ?? extractName(html, finalUrl), address: embedAddress, finalUrl });
+  }
+  return withAddress(coords, embedName ?? extractName(html, finalUrl), finalUrl);
 }
 
 export default {
@@ -316,7 +359,7 @@ export default {
       const found = await embedLookup(q);
       const inNcr = found && found.lat >= 28.3 && found.lat <= 28.92 && found.lng >= 76.8 && found.lng <= 77.68;
       if (!found || !inNcr) return json({ error: 'No Delhi NCR match found for that search.' }, 404);
-      return json({ lat: found.lat, lng: found.lng, name: found.name });
+      return json({ lat: found.lat, lng: found.lng, name: found.name, address: found.address });
     }
     if (url.pathname === '/api/resolve-place') {
       if (request.method !== 'GET') return json({ error: 'Method not allowed.' }, 405);
