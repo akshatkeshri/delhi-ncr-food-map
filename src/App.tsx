@@ -222,8 +222,8 @@ export default function App() {
             result === 'already_friends'
               ? 'You are already friends with your inviter.'
               : result === 'accepted'
-                ? 'Friend request accepted — their recs are now on your map.'
-                : 'Invite received. Accept the friend request in the Friends tab to see their recs.',
+                ? 'Friend request accepted — their picks are now on your map.'
+                : 'Invite received. Accept the friend request in the Friends tab to see their picks.',
           );
           setTab('friends');
           setState(await loadLiveState(userId));
@@ -522,7 +522,7 @@ export default function App() {
   }
 
   async function deletePlace(place: Place) {
-    if (!window.confirm(`Delete ${place.name} and everyone's recs on it? This cannot be undone.`)) return;
+    if (!window.confirm(`Delete ${place.name} and everyone's picks on it? This cannot be undone.`)) return;
     setBusy(true);
     try {
       if (mode === 'live') {
@@ -555,7 +555,7 @@ export default function App() {
           <div className="brand-icon" aria-hidden="true">🍴</div>
           <div>
             <h1>Food Map</h1>
-            <p>Your recs + your friends’ recs · starting in Delhi NCR</p>
+            <p>Your picks + your friends’ picks · starting in Delhi NCR</p>
           </div>
           <span className={`mode-badge${mode === 'live' ? ' live' : ''}`}>{mode}</span>
         </div>
